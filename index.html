@@ -1,0 +1,371 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#081b2e">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>عرش الحصون — قارة الـ 10,000 قلعة</title>
+  <link rel="icon" type="image/png" href="icon.png">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@600;700;800;900&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <canvas id="game-canvas" aria-label="قارة عرش الحصون ثلاثية الأبعاد بـ 10,000 قلعة"></canvas>
+
+  <!-- Floating Gold Coin Pickup Layer -->
+  <div id="coin-layer" aria-hidden="true"></div>
+
+  <!-- Soft Red Edge Warning Vignette & Alert Pill (Enemy Attack / Scout) -->
+  <div id="danger-vignette" class="hidden" aria-hidden="true"></div>
+  <button id="danger-alert" class="hidden" type="button" aria-label="تحذير هجوم أو تجسس"></button>
+
+  <!-- Title Overlay Floating Directly Over the Live 3D Continent -->
+  <section id="title-screen">
+    <div class="title-card">
+      <img src="icon.png" alt="شعار عرش الحصون" class="title-emblem">
+      <h1 class="title-heading">عرش الحصون</h1>
+      <p class="title-sub">قارة استراتيجية حقيقية تضم <strong>10,000 قلعة</strong></p>
+      <div class="biome-badges">
+        <span>سهول</span>
+        <span>صحارى</span>
+        <span>مرتفعات</span>
+        <span>جسور بحرية</span>
+      </div>
+      <div class="diff-row" role="group" aria-label="مستوى الصعوبة">
+        <button class="diff-btn" data-diff="easy">سهل</button>
+        <button class="diff-btn active" data-diff="normal">متوسط</button>
+        <button class="diff-btn" data-diff="hard">صعب</button>
+      </div>
+      <button id="btn-play" class="primary-btn">ابدأ الفتح</button>
+    </div>
+  </section>
+
+  <!-- Top HUD -->
+  <header id="hud-top" class="hidden">
+    <div class="domination-bar" aria-label="نسبة السيطرة على 10,000 قلعة">
+      <div id="dom-1" class="dom-seg" style="width:2%"></div>
+      <div id="dom-3" class="dom-seg" style="width:5%"></div>
+      <div id="dom-2" class="dom-seg" style="width:6%"></div>
+      <div id="dom-4" class="dom-seg" style="width:5%"></div>
+      <div id="dom-5" class="dom-seg" style="width:4%"></div>
+      <div id="dom-6" class="dom-seg" style="width:3%"></div>
+    </div>
+    <div class="top-row">
+      <div class="stat-pills">
+        <div class="stat-pill gold-pill" title="الذهب"><span>🪙</span><span id="gold-val">200</span></div>
+        <div class="stat-pill gem-pill" title="جواهر التطوير"><span>💎</span><span id="gems-val">0</span></div>
+        <div class="stat-pill" title="إجمالي الجنود"><span>⚔️</span><span id="troops-val">0</span></div>
+        <div class="stat-pill castle-pill" title="القلاع المملوكة من أصل 10,000"><span>🏰</span><span id="castles-val">0/10,000</span></div>
+        <div class="stat-pill timer-pill" id="timer-val">00:00</div>
+      </div>
+      <div class="icon-actions">
+        <button id="btn-toggle-minimap" class="hud-icon-btn minimap-toggle-btn" aria-label="فتح الخريطة">🗺️ الخريطة</button>
+        <button id="btn-speed" class="hud-icon-btn" aria-label="سرعة اللعب">1×</button>
+        <button id="btn-rotate" class="hud-icon-btn" aria-label="تدوير الكاميرا">↻</button>
+        <button id="btn-sound" class="hud-icon-btn" aria-label="الصوت">🔊</button>
+        <button id="btn-pause" class="hud-icon-btn" aria-label="إيقاف مؤقت">⏸</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Collapsible Top Minimap Drawer (Capital / Frontline / Continent) -->
+  <div id="minimap-backdrop" class="hidden" aria-hidden="true"></div>
+  <aside id="minimap-drawer" class="hidden" aria-label="الخريطة المصغرة وخيارات الانتقال">
+    <div class="mm-drawer-head">
+      <span class="minimap-tag" id="minimap-zoom-tag">10,000 قلعة</span>
+      <button id="btn-close-minimap" class="mm-close-btn" type="button" aria-label="إغلاق الخريطة">✕</button>
+    </div>
+    <div id="minimap-wrap" title="اضغط أو اسحب للانتقال لأي مكان في القارة">
+      <canvas id="minimap-canvas" width="240" height="202"></canvas>
+    </div>
+    <div class="jump-stack">
+      <button id="btn-jump-capital" class="jump-btn" title="العودة للعاصمة">👑 العاصمة</button>
+      <button id="btn-jump-front" class="jump-btn" title="الانتقال للجبهة">⚔️ الجبهة</button>
+      <button id="btn-jump-world" class="jump-btn" title="عرض القارة كاملة">🗺️ القارة</button>
+    </div>
+  </aside>
+
+  <!-- Automatic Simplified World-Map HUD when Zoomed Far Out -->
+  <div id="world-hud" class="hidden" aria-label="إحداثيات الخريطة العالمية">
+    <div class="world-coord-pill" id="world-coord-val">0 ; 0</div>
+    <div class="world-legend-row">
+      <span><i class="pin-dot player"></i>مملكتك</span>
+      <span><i class="pin-dot enemy"></i>الخصوم</span>
+      <span><i class="pin-dot bridge"></i>6 جسور</span>
+    </div>
+  </div>
+
+  <!-- Live Screen-Space World Pins (shown only in zoomed-out overview) -->
+  <div id="world-pins-layer" class="hidden" aria-hidden="true"></div>
+
+  <div id="gesture-hint" class="hidden">اضغط على قلعة لفتح القائمة الدائرية • اسحب لتحريك الكاميرا</div>
+  <div id="toast" role="status" aria-live="polite"></div>
+
+  <!-- Radial 3-Hexagonal Action Menu Anchored Around Selected Castle -->
+  <div id="radial-menu" class="hidden" role="group" aria-label="أوامر القلعة">
+    <div class="radial-ring"></div>
+    <button id="rad-scout" class="hex-action-btn rad-top" title="إرسال كشافة (1 جندي)">
+      <span class="hex-ico">🔭</span>
+      <span class="hex-lbl">تجسس</span>
+    </button>
+    <button id="rad-attack" class="hex-action-btn rad-right" title="فتح خطة الهجوم">
+      <span class="hex-ico">⚔️</span>
+      <span class="hex-lbl">هجوم</span>
+    </button>
+    <button id="rad-info" class="hex-action-btn rad-left" title="معلومات القلعة والمظهر">
+      <span class="hex-ico">📜</span>
+      <span class="hex-lbl">معلومات</span>
+    </button>
+  </div>
+
+  <!-- Quick Jump Buttons + Live Interactive Minimap Radar -->
+  <!-- Selected Castle Compact Card (Bottom Right above Thumb Dock) -->
+  <div id="city-card" class="hidden">
+    <div class="city-info">
+      <span id="city-name">ثغر العز</span>
+      <span id="city-type">عاصمة ملكية • م 1 من 200</span>
+      <span id="city-rates">🪙 <bdi dir="ltr">2</bdi>/ث • ⚔️ <bdi dir="ltr">+1</bdi>/ث</span>
+    </div>
+    <div class="city-card-btns">
+      <button id="btn-city-info" class="city-mini-btn">المظهر</button>
+      <button id="btn-city-upgrade" class="city-upg-btn can-afford">ترقية (200)</button>
+    </div>
+  </div>
+
+  <!-- Bottom Tactical Bar: Hex Quick-Switch Loadout (Left) + Thumb Dock (Right/Center) -->
+  <footer id="hud-bottom" class="hidden">
+    <div class="dock-row">
+      <div class="pct-group" role="group" aria-label="نسبة الجيش المرسل">
+        <button class="pct-btn" data-pct="0.25">25%</button>
+        <button class="pct-btn active" data-pct="0.5">50%</button>
+        <button class="pct-btn" data-pct="0.75">75%</button>
+        <button class="pct-btn" data-pct="1">100%</button>
+      </div>
+      <button id="btn-warcry" class="action-chip warcry-btn"><span id="warcry-label">نداء النصر</span></button>
+    </div>
+
+    <div class="bottom-nav-row">
+      <!-- Bottom-Left One-Tap Hexagonal Quick-Switch Loadout Button -->
+      <button id="hex-loadout-btn" class="hex-loadout-btn" title="تبديل طقم العتاد السريع">
+        <span id="hex-loadout-ico">⚔️</span>
+        <span id="hex-loadout-lbl">هجوم</span>
+      </button>
+
+      <!-- Thumb-Friendly Menu Dock -->
+      <div class="meta-dock">
+        <button id="btn-open-equip" class="meta-btn">
+          <span>🛡️</span><span>العتاد</span>
+        </button>
+        <button id="btn-open-kingdom" class="meta-btn">
+          <span>🌳</span><span>المملكة</span>
+        </button>
+        <button id="btn-open-cities" class="meta-btn">
+          <span>📋</span><span>القلاع</span>
+        </button>
+        <button id="btn-collect-tax" class="meta-btn tax-btn" title="جباية 10% من الذهب مرة كل 12 ساعة">
+          <span id="tax-ico">🪙</span>
+          <span id="tax-lbl">الجباية 10%</span>
+          <small id="tax-sub" dir="ltr">+0</small>
+        </button>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Pre-Attack / Scout Preview Modal -->
+  <div id="preattack-overlay" class="modal-overlay hidden">
+    <div class="modal-card preattack-card">
+      <div class="modal-header">
+        <h3>خطة الهجوم والتجسس</h3>
+        <button id="close-preattack" class="modal-close" aria-label="إغلاق">✕</button>
+      </div>
+
+      <div class="pa-route-box">
+        <div class="pa-node player">
+          <span class="pa-role">الانطلاق</span>
+          <strong id="pa-src-name">حصن العز</strong>
+          <span class="pa-num" id="pa-src-troops">42</span>
+        </div>
+        <div class="pa-arrow">
+          <span>◂◂◂</span>
+          <small id="pa-travel-time">⏱️ 2.1ث</small>
+        </div>
+        <div class="pa-node enemy">
+          <span class="pa-role" id="pa-tgt-faction">الهدف</span>
+          <strong id="pa-tgt-name">قلعة اللهب</strong>
+          <span class="pa-num" id="pa-tgt-troops">?</span>
+        </div>
+      </div>
+
+      <!-- Instant Warning Indicator when Enemy Defense Exceeds Selected Force -->
+      <div id="pa-warning" class="pa-warning hidden">
+        <span>⚠️</span>
+        <span id="pa-warning-text">دفاع العدو أقوى من القوة المختارة! يُنصح بالزيادة أو التجسس أولاً.</span>
+      </div>
+
+      <!-- Active Bonus Badges -->
+      <div class="pa-bonuses" id="pa-bonuses">
+        <span class="bonus-chip atk" id="pa-bonus-atk">هجوم +0%</span>
+        <span class="bonus-chip spd" id="pa-bonus-spd">سرعة +0%</span>
+        <span class="bonus-chip def" id="pa-bonus-def">دفاع الخصم +0%</span>
+      </div>
+
+      <!-- Visual Troop Slider -->
+      <div class="pa-slider-block">
+        <div class="pa-slider-top">
+          <span>الجنود المرسلون</span>
+          <strong id="pa-send-count">12</strong>
+        </div>
+        <input type="range" id="pa-slider" min="1" max="40" value="12" aria-label="عدد الجنود المرسلين">
+        <div class="pa-quick-row">
+          <button class="pa-qbtn" data-val="1">1 (كشاف)</button>
+          <button class="pa-qbtn" data-pct="0.25">25%</button>
+          <button class="pa-qbtn" data-pct="0.5">50%</button>
+          <button class="pa-qbtn" data-pct="1">الكل</button>
+        </div>
+      </div>
+
+      <button id="pa-confirm-btn" class="primary-btn pa-go-btn">⚔️ إطلاق الهجوم</button>
+    </div>
+  </div>
+
+  <!-- Equipment & 4 Quick-Switch Loadouts Modal -->
+  <div id="equipment-overlay" class="modal-overlay hidden">
+    <div class="modal-card wide-card equip-card">
+      <div class="modal-header">
+        <h3>العتاد والأطقم</h3>
+        <button id="close-equipment" class="modal-close" aria-label="إغلاق">✕</button>
+      </div>
+
+      <!-- 4 Side-by-Side Loadout Presets -->
+      <div class="loadout-tabs" id="loadout-tabs"></div>
+
+      <!-- Combined % Stats Bar -->
+      <div class="equip-stats-bar">
+        <div class="es-pill atk"><span>⚔️ هجوم</span><strong id="eq-stat-atk">+0%</strong></div>
+        <div class="es-pill def"><span>🛡️ دفاع</span><strong id="eq-stat-def">+0%</strong></div>
+        <div class="es-pill gen"><span>🏰 إنتاج</span><strong id="eq-stat-gen">+0%</strong></div>
+        <div class="es-pill spd"><span>⚡ سرعة</span><strong id="eq-stat-spd">+0%</strong></div>
+      </div>
+
+      <!-- Hero Silhouette Surrounded by 6 Color-Coded Rarity Slots -->
+      <div class="equip-currency-bar">
+        <span class="eq-cur-pill gold">🪙 <strong id="eq-gold-val">200</strong></span>
+        <span class="eq-cur-pill gem">💎 <strong id="eq-gems-val">0</strong> <small>جواهر تطوير</small></span>
+      </div>
+
+      <div class="hero-stage">
+        <div class="slot-col" id="slots-right"></div>
+        <div class="hero-3d-box">
+          <canvas id="hero-3d-canvas" aria-label="شخصية بطل المملكة ثلاثية الأبعاد"></canvas>
+          <span class="hero-drag-hint">اسحب للتدوير</span>
+          <span class="hero-loadout-badge" id="hero-loadout-badge">طقم الهجوم</span>
+        </div>
+        <div class="slot-col" id="slots-left"></div>
+      </div>
+
+      <!-- Upgrade / Swap Drawer for Selected Slot -->
+      <div class="gear-drawer" id="gear-drawer">
+        <div class="drawer-title" id="gear-drawer-title">اختر قطعة لتطويرها أو ارتدائها</div>
+        <div class="gear-list" id="gear-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Kingdom Hub Modal (Skill Tree + Advisors + Temple Boosts) -->
+  <div id="kingdom-overlay" class="modal-overlay hidden">
+    <div class="modal-card wide-card">
+      <div class="modal-header">
+        <h3>تطوير المملكة</h3>
+        <button id="close-kingdom" class="modal-close" aria-label="إغلاق">✕</button>
+      </div>
+      <div class="tab-bar">
+        <button class="k-tab active" data-tab="skills">🌳 المهارات</button>
+        <button class="k-tab" data-tab="advisors">👑 المستشارون</button>
+        <button class="k-tab" data-tab="boosts">✨ المعبد</button>
+      </div>
+      <div id="kingdom-content" class="kingdom-content"></div>
+    </div>
+  </div>
+
+  <!-- Castle Info & Selectable Themes Modal -->
+  <div id="castle-info-overlay" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <h3 id="ci-title">تفاصيل القلعة</h3>
+        <button id="close-castle-info" class="modal-close" aria-label="إغلاق">✕</button>
+      </div>
+      <div class="ci-stats">
+        <div class="stat-box"><strong id="ci-owner">مملكة العز</strong><span>الانتماء</span></div>
+        <div class="stat-box"><strong id="ci-level">م 1 من 200</strong><span>المستوى</span></div>
+        <div class="stat-box"><strong id="ci-troops">0</strong><span>الحامية</span></div>
+        <div class="stat-box"><strong id="ci-coords">0 ; 0</strong><span>الإحداثيات</span></div>
+        <div class="stat-box gold-box"><strong id="ci-gold-rate"><bdi dir="ltr">2</bdi> / ث</strong><span>إنتاج الذهب</span></div>
+        <div class="stat-box troop-box"><strong id="ci-troop-rate"><bdi dir="ltr">+1</bdi> / ث</strong><span>إنتاج الجنود</span></div>
+        <div class="stat-box def-box"><strong id="ci-defense"><bdi dir="ltr">+0%</bdi></strong><span>دفاع السور</span></div>
+      </div>
+      <div id="ci-theme-wrap" class="theme-picker-wrap">
+        <div class="drawer-title">مظهر قلاع مملكتك</div>
+        <div class="theme-grid" id="theme-grid"></div>
+      </div>
+      <button id="ci-upgrade-btn" class="primary-btn">ترقية إلى م2 (200 🪙)</button>
+    </div>
+  </div>
+
+  <!-- Searchable, Sortable Cities / Castles List Modal -->
+  <div id="cities-overlay" class="modal-overlay hidden">
+    <div class="modal-card wide-card">
+      <div class="modal-header">
+        <h3>إدارة القلاع (<span id="cities-count">0</span>)</h3>
+        <button id="close-cities" class="modal-close" aria-label="إغلاق">✕</button>
+      </div>
+      <input type="search" id="cities-search" class="cities-search" placeholder="ابحث باسم القلعة أو رقمها..." aria-label="بحث عن قلعة">
+      <div class="sort-row">
+        <button class="sort-btn active" data-sort="level">المستوى ↓</button>
+        <button class="sort-btn" data-sort="troops">الجنود ↓</button>
+        <button class="sort-btn" data-sort="name">الاسم أ-ي</button>
+      </div>
+      <div id="cities-list" class="cities-list"></div>
+    </div>
+  </div>
+
+  <!-- Pause Overlay -->
+  <div id="pause-overlay" class="modal-overlay hidden">
+    <div class="modal-card">
+      <h2>إيقاف مؤقت</h2>
+      <p>قارة الـ 10,000 قلعة تنتظر أوامرك</p>
+      <button id="btn-resume" class="primary-btn">متابعة المعركة</button>
+      <button id="btn-restart-pause" class="secondary-btn">إعادة التشغيل</button>
+      <button id="btn-menu" class="secondary-btn">القائمة الرئيسية</button>
+    </div>
+  </div>
+
+  <!-- Victory / Defeat Overlay -->
+  <div id="end-overlay" class="modal-overlay hidden">
+    <div class="modal-card">
+      <div class="end-badge" id="end-badge">👑</div>
+      <h2 id="end-title">نصرٌ مؤزّر!</h2>
+      <p id="end-sub">بسطت سلطانك على قارة عرش الحصون!</p>
+      <div class="stats-grid">
+        <div class="stat-box"><strong id="stat-time">00:00</strong><span>الوقت</span></div>
+        <div class="stat-box"><strong id="stat-captured">0</strong><span>قلاع مفتوحة</span></div>
+        <div class="stat-box"><strong id="stat-battles">0</strong><span>معارك منتصرة</span></div>
+        <div class="stat-box"><strong id="stat-gold">0</strong><span>ذهب مجموع</span></div>
+      </div>
+      <button id="btn-replay" class="primary-btn">العب مجدداً</button>
+    </div>
+  </div>
+
+  <script src="three.min.js"></script>
+  <script src="audio.js"></script>
+  <script src="textures.js"></script>
+  <script src="continent.js"></script>
+  <script src="systems.js"></script>
+  <script src="world.js"></script>
+  <script src="hero3d.js"></script>
+  <script src="game.js"></script>
+</body>
+</html>
