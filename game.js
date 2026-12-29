@@ -285,12 +285,12 @@
     pitch: 0.94,
     goalPitch: 0.94,
     minDist: 32,
-    maxDist: 4800,
+    maxDist: 5600,
   };
 
   function getWorldOverviewDist() {
     var aspect = Math.max(0.42, window.innerWidth / Math.max(1, window.innerHeight));
-    return aspect < 0.72 ? Math.round(2220 / (aspect * 1.15)) : 2350;
+    return aspect < 0.72 ? Math.round(2520 / (aspect * 1.05)) : 2650;
   }
 
   function clampCamTarget() {
@@ -1070,7 +1070,6 @@
   function stepSimulation(dt) {
     var diff = DIFF_CONFIG[state.diff];
     var tot = getTotals();
-    KS.stepBoosts(state.meta, dt);
 
     var batchSize = 1000;
     var start = state.simCursor;
@@ -1083,7 +1082,7 @@
       var lv = continent.level[i];
       var cap = KS.castleTroopCap(continent.type[i], lv);
       if (continent.troops[i] < cap) {
-        var baseRate = KS.castleTroopRate(lv);
+        var baseRate = KS.castleTroopRatePerSec(lv);
         if (o === CG.OWNER_PLAYER) baseRate *= (1 + tot.gen / 100) * diff.playerGrow;
         else baseRate *= diff.aiGrow;
         continent.troops[i] = Math.min(cap, continent.troops[i] + baseRate * cycleDt);
@@ -1326,7 +1325,7 @@
       cityCard.classList.remove('hidden');
       cityNameEl.textContent = continent.getName(sid);
       cityTypeEl.textContent = tLabel + ' • م ' + lv + ' من ' + KS.MAX_CASTLE_LEVEL + ' • ' + FACTIONS[ow].name;
-      if (ratesEl) ratesEl.innerHTML = '🪙 <bdi dir="ltr">' + KS.formatRate(gRate) + '</bdi>/ث • ⚔️ <bdi dir="ltr">+' + KS.formatRate(tRate) + '</bdi>/ث • 🛡️ <bdi dir="ltr">+' + KS.formatCompact(dPct, true) + '%</bdi>';
+      if (ratesEl) ratesEl.innerHTML = '🪙 <bdi dir="ltr">' + KS.formatRate(gRate) + '</bdi>/ث • ⚔️ <bdi dir="ltr">+' + KS.formatRate(tRate) + '</bdi>/د • 🛡️ <bdi dir="ltr">+' + KS.formatCompact(dPct, true) + '%</bdi>';
       if (ow === CG.OWNER_PLAYER) {
         btnCityUpgrade.style.display = 'inline-block';
         if (lv < KS.MAX_CASTLE_LEVEL) {
@@ -1580,93 +1579,47 @@
   }
 
   /* ---- Kingdom Hub (Skill Tree, Advisors, Temple Boosts) ---- */
-  function openKingdomModal(tab) {
+  /* ---- Kingdom Hub (Skill Tree Only) ---- */
+  function openKingdomModal() {
     closeAllModals();
     state.radialId = -1;
-    if (tab) state.activeKingdomTab = tab;
     renderKingdomModal();
     kingdomOverlay.classList.remove('hidden');
   }
 
   function renderKingdomModal() {
-    document.querySelectorAll('.k-tab').forEach(function (t) {
-      t.classList.toggle('active', t.dataset.tab === state.activeKingdomTab);
-    });
     var container = document.getElementById('kingdom-content');
-    if (state.activeKingdomTab === 'skills') {
-      var branches = [
-        { k: 'atk', title: '⚔️ الهجوم' },
-        { k: 'def', title: '🛡️ الدفاع' },
-        { k: 'gen', title: '🏰 الإنتاج' },
-        { k: 'spd', title: '⚡ السرعة' },
-      ];
-      container.innerHTML = '<div class="skill-grid">' + branches.map(function (br) {
-        var nodes = KS.SKILL_NODES.filter(function (n) { return n.branch === br.k; });
-        return '<div class="skill-branch"><div class="skill-branch-title">' + br.title + '</div>' + nodes.map(function (n, idx) {
-          var unlocked = !!state.meta.skills[n.id];
-          var reqMet = !n.req || !!state.meta.skills[n.req];
-          var conn = idx > 0 ? '<div class="skill-connector ' + (reqMet ? 'active' : '') + '"></div>' : '';
-          return conn + '<button class="skill-node ' + (unlocked ? 'unlocked' : reqMet ? '' : 'locked') + '" data-skill="' + n.id + '">' +
-            '<strong>' + n.name + '</strong><span>' + n.desc + (unlocked ? ' ✓' : ' • ' + n.cost + ' 🪙') + '</span></button>';
-        }).join('') + '</div>';
+    var branches = [
+      { k: 'atk', title: '⚔️ الهجوم' },
+      { k: 'def', title: '🛡️ الدفاع' },
+      { k: 'gen', title: '🏰 الإنتاج' },
+      { k: 'spd', title: '⚡ السرعة' },
+    ];
+    container.innerHTML = '<div class="skill-grid">' + branches.map(function (br) {
+      var nodes = KS.SKILL_NODES.filter(function (n) { return n.branch === br.k; });
+      return '<div class="skill-branch"><div class="skill-branch-title">' + br.title + '</div>' + nodes.map(function (n, idx) {
+        var unlocked = !!state.meta.skills[n.id];
+        var reqMet = !n.req || !!state.meta.skills[n.req];
+        var conn = idx > 0 ? '<div class="skill-connector ' + (reqMet ? 'active' : '') + '"></div>' : '';
+        return conn + '<button class="skill-node ' + (unlocked ? 'unlocked' : reqMet ? '' : 'locked') + '" data-skill="' + n.id + '">' +
+          '<strong>' + n.name + '</strong><span>' + n.desc + (unlocked ? ' ✓' : ' • ' + n.cost + ' 🪙') + '</span></button>';
       }).join('') + '</div>';
-      container.querySelectorAll('.skill-node').forEach(function (b) {
-        b.addEventListener('click', function () {
-          var id = b.dataset.skill;
-          var n = KS.SKILL_NODES.find(function (x) { return x.id === id; });
-          if (state.meta.skills[id]) return;
-          if (n.req && !state.meta.skills[n.req]) { audio.error(); showToast('افتح المهارة السابقة أولاً'); return; }
-          if (state.gold < n.cost) { audio.error(); showToast('الذهب غير كافٍ'); return; }
-          state.gold -= n.cost;
-          state.meta.skills[id] = true;
-          audio.upgrade();
-          showToast('تم تفعيل ' + n.name + ' (' + n.desc + ')');
-          updateHUD();
-          renderKingdomModal();
-        });
+    }).join('') + '</div>';
+    container.querySelectorAll('.skill-node').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var id = b.dataset.skill;
+        var n = KS.SKILL_NODES.find(function (x) { return x.id === id; });
+        if (state.meta.skills[id]) return;
+        if (n.req && !state.meta.skills[n.req]) { audio.error(); showToast('افتح المهارة السابقة أولاً'); return; }
+        if (state.gold < n.cost) { audio.error(); showToast('الذهب غير كافٍ'); return; }
+        state.gold -= n.cost;
+        state.meta.skills[id] = true;
+        audio.upgrade();
+        showToast('تم تفعيل ' + n.name + ' (' + n.desc + ')');
+        updateHUD();
+        renderKingdomModal();
       });
-    } else if (state.activeKingdomTab === 'advisors') {
-      container.innerHTML = '<div class="adv-list">' + KS.ADVISORS.map(function (a) {
-        var lv = state.meta.advisors[a.id] || 0;
-        var cost = a.baseCost + lv * 55;
-        return '<div class="adv-card"><div class="adv-info"><strong>' + a.icon + ' ' + a.name + ' (م' + lv + ')</strong><span>' + a.role + '</span></div>' +
-          '<button class="gi-action-btn" data-adv="' + a.id + '">' + (lv ? 'ترقية ' : 'تعيين ') + cost + '</button></div>';
-      }).join('') + '</div>';
-      container.querySelectorAll('[data-adv]').forEach(function (b) {
-        b.addEventListener('click', function () {
-          var id = b.dataset.adv;
-          var a = KS.ADVISORS.find(function (x) { return x.id === id; });
-          var lv = state.meta.advisors[id] || 0;
-          var cost = a.baseCost + lv * 55;
-          if (state.gold < cost) { audio.error(); showToast('الذهب غير كافٍ'); return; }
-          state.gold -= cost;
-          state.meta.advisors[id] = lv + 1;
-          audio.upgrade();
-          showToast(a.name + ' ارتقى إلى م' + (lv + 1));
-          updateHUD();
-          renderKingdomModal();
-        });
-      });
-    } else {
-      container.innerHTML = '<div class="adv-list">' + KS.TEMPLE_BOOSTS.map(function (tb) {
-        var rem = Math.ceil(state.meta.boostTimers[tb.id] || 0);
-        return '<div class="adv-card"><div class="adv-info"><strong>' + tb.icon + ' ' + tb.name + '</strong><span>' + tb.desc + (rem > 0 ? ' • فعّال ' + rem + 'ث' : '') + '</span></div>' +
-          '<button class="gi-action-btn ' + (rem > 0 ? 'equipped' : '') + '" data-boost="' + tb.id + '">' + (rem > 0 ? 'تمديد ' : 'تفعيل ') + tb.cost + '</button></div>';
-      }).join('') + '</div>';
-      container.querySelectorAll('[data-boost]').forEach(function (b) {
-        b.addEventListener('click', function () {
-          var id = b.dataset.boost;
-          var tb = KS.TEMPLE_BOOSTS.find(function (x) { return x.id === id; });
-          if (state.gold < tb.cost) { audio.error(); showToast('الذهب غير كافٍ'); return; }
-          state.gold -= tb.cost;
-          state.meta.boostTimers[id] = (state.meta.boostTimers[id] || 0) + tb.duration;
-          audio.warcry();
-          showToast('تم تفعيل ' + tb.name);
-          updateHUD();
-          renderKingdomModal();
-        });
-      });
-    }
+    });
   }
 
   /* ---- Castle Info & Selectable Themes Modal ---- */
@@ -1690,7 +1643,7 @@
     var trEl = document.getElementById('ci-troop-rate');
     var dfEl = document.getElementById('ci-defense');
     if (grEl) grEl.innerHTML = '<bdi dir="ltr">' + KS.formatRate(gRate) + '</bdi> / ث';
-    if (trEl) trEl.innerHTML = '<bdi dir="ltr">+' + KS.formatRate(tRate) + '</bdi> / ث';
+    if (trEl) trEl.innerHTML = '<bdi dir="ltr">+' + KS.formatRate(tRate) + '</bdi> / د';
     if (dfEl) dfEl.innerHTML = '<bdi dir="ltr">+' + KS.formatCompact(KS.castleDefenseBonusPct(lv), true) + '%</bdi>';
 
     var tg = document.getElementById('theme-grid');
@@ -1790,7 +1743,8 @@
     var cc = Math.max(0, Math.min(continent.gridCols - 1, Math.floor((pt.x + continent.halfW) / continent.cellW)));
     var cr = Math.max(0, Math.min(continent.gridRows - 1, Math.floor((pt.z + continent.halfD) / continent.cellD)));
     var bestId = -1;
-    var bestD = cam.dist > 540 ? 44 : 11.5;
+    var bestScore = 1e9;
+    var isFar = cam.dist > 540;
     for (var dr = -1; dr <= 1; dr++) {
       var nr = cr + dr; if (nr < 0 || nr >= continent.gridRows) continue;
       for (var dc = -1; dc <= 1; dc++) {
@@ -1798,8 +1752,19 @@
         var list = continent.buckets[nr * continent.gridCols + nc];
         for (var i = 0; i < list.length; i++) {
           var id = list[i];
-          var d = Math.hypot(continent.x[id] - pt.x, continent.z[id] - pt.z);
-          if (d < bestD) { bestD = d; bestId = id; }
+          var type = continent.type[id];
+          var footR = type === 3 ? 4.4 : type === 2 ? 3.5 : type === 1 ? 2.9 : 2.5;
+          var sc = projectToScreen(continent.x[id], continent.y[id] + 1.4, continent.z[id]);
+          if (!sc.visible) continue;
+          var scEdge = projectToScreen(continent.x[id] + footR, continent.y[id] + 1.4, continent.z[id]);
+          var pxFoot = Math.hypot(scEdge.x - sc.x, scEdge.y - sc.y);
+          // Strict castle-sized tap hitbox — zero nearest-castle snapping onto empty ground!
+          var hitPx = isFar ? Math.max(9.0, Math.min(13.5, pxFoot * 1.15)) : Math.max(pxFoot * 1.18, 12.0);
+          var screenD = Math.hypot(sc.x - clientX, sc.y - clientY);
+          if (screenD <= hitPx && screenD < bestScore) {
+            bestScore = screenD;
+            bestId = id;
+          }
         }
       }
     }
@@ -1867,7 +1832,9 @@
         updateHUD();
       } else {
         state.radialId = -1;
+        state.selectedId = -1;
         refreshLOD(true);
+        updateHUD();
       }
     }
     draggingCam = false;
@@ -2070,9 +2037,6 @@
   document.getElementById('close-equipment').addEventListener('click', function () { equipmentOverlay.classList.add('hidden'); if (heroViewer) heroViewer.stop(); });
   document.getElementById('btn-open-kingdom').addEventListener('click', function () { openKingdomModal('skills'); audio.click(); });
   document.getElementById('close-kingdom').addEventListener('click', function () { kingdomOverlay.classList.add('hidden'); });
-  document.querySelectorAll('.k-tab').forEach(function (t) {
-    t.addEventListener('click', function () { state.activeKingdomTab = t.dataset.tab; renderKingdomModal(); audio.click(); });
-  });
   document.getElementById('btn-open-cities').addEventListener('click', function () { openCitiesModal(); audio.click(); });
   document.getElementById('close-cities').addEventListener('click', function () { citiesOverlay.classList.add('hidden'); });
   document.getElementById('cities-search').addEventListener('input', function (e) { state.citiesQuery = e.target.value; renderCitiesModal(); });
@@ -2418,6 +2382,8 @@
         playerGoldRate: state.goldRateByOwner[CG.OWNER_PLAYER],
         goldRate: KS.castleGoldRate(lv),
         troopRate: KS.castleTroopRate(lv),
+        troopRatePerMin: KS.castleTroopRate(lv),
+        troopRatePerSec: Number(KS.castleTroopRatePerSec(lv).toFixed(5)),
         defBonusPct: KS.castleDefenseBonusPct(lv),
         defMult: Number(KS.castleDefenseMult(lv).toFixed(2)),
         troopCap: KS.castleTroopCap(continent.type[cid], lv),
@@ -2541,7 +2507,7 @@
     },
     getMountainRanges: function () {
       return (continent.mountainRanges || []).map(function (r) {
-        return { id: r.id, biome: r.biome, halfWidth: r.halfWidth, height: r.height, points: r.pts.length };
+        return { id: r.id, biome: r.biome, height: r.height, lobes: (r.lobes || []).length };
       });
     },
     getMinMountainCastleMargin: function () {
@@ -2557,10 +2523,15 @@
       return pathfinder.auditPathClearance(p, fromId, toId);
     },
     launchMountainBypassDemo: function () {
-      // Pick a castle strictly behind west_shield from player capital (id=0) so path unmistakably wraps around ridge + castles!
+      // Pick a castle strictly across the Zagros mountain cluster from the Arabian capital (id=0)!
+      var zag = (continent.mountainRanges || []).find(function (r) { return r.id === 'zagros'; }) || continent.mountainRanges[0];
+      var zc = zag && zag.lobes && zag.lobes[0] ? zag.lobes[0] : { x: 400, z: -200 };
+      var dirX = zc.x - continent.x[0], dirZ = zc.z - continent.z[0];
+      var dirL = Math.max(1, Math.hypot(dirX, dirZ));
+      var aimX = zc.x + (dirX / dirL) * 70, aimZ = zc.z + (dirZ / dirL) * 70;
       var tgtId = -1, bestD = 1e9;
       for (var k = 1; k < TOTAL; k++) {
-        var d = Math.hypot(continent.x[k] - (-330), continent.z[k] - 110);
+        var d = Math.hypot(continent.x[k] - aimX, continent.z[k] - aimZ);
         if (d < bestD) { bestD = d; tgtId = k; }
       }
       continent.troops[0] = Math.max(continent.troops[0], 120);
@@ -2570,13 +2541,12 @@
       var last = state.armies[state.armies.length - 1];
       if (last) { last.elapsed = last.duration * 0.42; last.progress = 0.42; }
       var aud = pathfinder.auditPathClearance(last ? last.pathObj : pathfinder.findPath(0, tgtId), 0, tgtId);
-      // Frame the whole player capital -> west_shield mountain ridge -> curved detour -> target cleanly!
-      var midX = (continent.x[0] + continent.x[tgtId]) * 0.5 + 5;
-      var midZ = (continent.z[0] + continent.z[tgtId]) * 0.5 + 10;
+      var midX = (continent.x[0] + continent.x[tgtId]) * 0.5;
+      var midZ = (continent.z[0] + continent.z[tgtId]) * 0.5;
       cam.tx = cam.goalTx = midX;
       cam.tz = cam.goalTz = midZ;
-      cam.dist = cam.goalDist = 470;
-      cam.yaw = cam.goalYaw = 0.1;
+      cam.dist = cam.goalDist = 420;
+      cam.yaw = cam.goalYaw = 0.05;
       cam.pitch = cam.goalPitch = 1.24;
       state.radialId = -1;
       closeAllModals();

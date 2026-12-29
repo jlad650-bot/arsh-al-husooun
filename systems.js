@@ -1,5 +1,5 @@
 /* =====================================================================
-   عرش الحصون — Equipment, 4 Loadouts, Skill Tree, Advisors & Boosts
+   عرش الحصون — Equipment, 4 Loadouts & Skill Tree
    100% Original Strategy Meta-Progression Module (Arabic RTL)
    ===================================================================== */
 (function (global) {
@@ -83,23 +83,6 @@
     { id: 'spd3', branch: 'spd', tier: 3, name: 'زحف البرق',     desc: '+25% سرعة', cost: 165, req: 'spd2', bonus: { spd: 25 } },
   ];
 
-  // 4 Royal Advisors (hireable + upgradable passive specialists)
-  var ADVISORS = [
-    { id: 'general',   name: 'القائد الحربي',  icon: '🗡️', role: 'يعزز قوة الجيوش المهاجمة',  baseCost: 75,  perLv: { atk: 8 } },
-    { id: 'architect', name: 'كبير المهندسين', icon: '🧱', role: 'يقوي الأسوار والتحصينات',    baseCost: 75,  perLv: { def: 9 } },
-    { id: 'treasurer', name: 'أمين الخزينة',   icon: '🪙', role: 'يرفع إنتاج الجنود والذهب',   baseCost: 80,  perLv: { gen: 8, gold: 15 } },
-    { id: 'spymaster', name: 'رئيس الكشافة',   icon: '🔭', role: 'يسرّع الكشافة وحركة الزحف',  baseCost: 70,  perLv: { spd: 9 } },
-  ];
-
-  // 5 Temple Boosts (timed active kingdom buffs!)
-  var TEMPLE_BOOSTS = [
-    { id: 'b_gen',  name: 'بركة التجنيد', icon: '🏰', desc: '+30% إنتاج الجنود (45ث)', cost: 55, duration: 45, bonus: { gen: 30 } },
-    { id: 'b_atk',  name: 'لهيب المعركة', icon: '🔥', desc: '+28% قوة الهجوم (45ث)',   cost: 55, duration: 45, bonus: { atk: 28 } },
-    { id: 'b_def',  name: 'سور العز',     icon: '🛡️', desc: '+30% صمود الدفاع (45ث)',  cost: 50, duration: 45, bonus: { def: 30 } },
-    { id: 'b_spd',  name: 'ريح الشمال',   icon: '⚡', desc: '+35% سرعة الزحف (45ث)',   cost: 50, duration: 45, bonus: { spd: 35 } },
-    { id: 'b_gold', name: 'خزائن الذهب',  icon: '🪙', desc: '+60% دخل الذهب (60ث)',    cost: 65, duration: 60, bonus: { gold: 60 } },
-  ];
-
   // 4 Selectable Castle Visual Themes
   var CASTLE_THEMES = [
     { id: 'royal',    name: 'الملكي الأزرق', color: '#1e5fd6', stone: '#c6baa2' },
@@ -126,8 +109,6 @@
       ownedGear: owned, // id -> upgrade level (1..5)
       loadouts: loadouts,
       skills: {},        // nodeId -> true
-      advisors: { general: 0, architect: 0, treasurer: 0, spymaster: 0 },
-      boostTimers: { b_gen: 0, b_atk: 0, b_def: 0, b_spd: 0, b_gold: 0 },
       castleTheme: 'royal',
     };
   }
@@ -192,28 +173,6 @@
       if (n.bonus.spd) tot.spd += n.bonus.spd;
     });
 
-    // Active Advisors
-    ADVISORS.forEach(function (a) {
-      var lv = meta.advisors[a.id] || 0;
-      if (lv <= 0) return;
-      if (a.perLv.atk) tot.atk += a.perLv.atk * lv;
-      if (a.perLv.def) tot.def += a.perLv.def * lv;
-      if (a.perLv.gen) tot.gen += a.perLv.gen * lv;
-      if (a.perLv.spd) tot.spd += a.perLv.spd * lv;
-      if (a.perLv.gold) tot.gold += a.perLv.gold * lv;
-    });
-
-    // Active Temple Boosts
-    TEMPLE_BOOSTS.forEach(function (b) {
-      if ((meta.boostTimers[b.id] || 0) > 0) {
-        if (b.bonus.atk) tot.atk += b.bonus.atk;
-        if (b.bonus.def) tot.def += b.bonus.def;
-        if (b.bonus.gen) tot.gen += b.bonus.gen;
-        if (b.bonus.spd) tot.spd += b.bonus.spd;
-        if (b.bonus.gold) tot.gold += b.bonus.gold;
-      }
-    });
-
     return {
       atk: Math.round(tot.atk),
       def: Math.round(tot.def),
@@ -223,22 +182,11 @@
     };
   }
 
-  function stepBoosts(meta, dt) {
-    var changed = false;
-    Object.keys(meta.boostTimers).forEach(function (k) {
-      if (meta.boostTimers[k] > 0) {
-        meta.boostTimers[k] = Math.max(0, meta.boostTimers[k] - dt);
-        changed = true;
-      }
-    });
-    return changed;
-  }
-
   /* ---- v3.2.0 Castle Leveling (1..200) & Exact +30% Compounding Economy ---- */
   var MAX_CASTLE_LEVEL = 200;
   var BASE_UPGRADE_COST = 200;
   var BASE_GOLD_PER_TICK = 2;
-  var BASE_TROOP_PER_SEC = 1.0;
+  var BASE_TROOP_PER_MIN = 1.0;
   var LEVEL_GROWTH_MULT = 1.3;
   var COMPACT_SUFFIXES = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc', 'No', 'Dc'];
 
@@ -258,7 +206,11 @@
 
   function castleTroopRate(level) {
     var lv = Math.max(1, Math.min(MAX_CASTLE_LEVEL, Math.floor(level || 1)));
-    return BASE_TROOP_PER_SEC * Math.pow(LEVEL_GROWTH_MULT, lv - 1);
+    return BASE_TROOP_PER_MIN * Math.pow(LEVEL_GROWTH_MULT, lv - 1);
+  }
+
+  function castleTroopRatePerSec(level) {
+    return castleTroopRate(level) / 60.0;
   }
 
   function castleTroopCap(type, level) {
@@ -310,8 +262,6 @@
     GEAR_CATALOG: GEAR_CATALOG,
     LOADOUT_META: LOADOUT_META,
     SKILL_NODES: SKILL_NODES,
-    ADVISORS: ADVISORS,
-    TEMPLE_BOOSTS: TEMPLE_BOOSTS,
     CASTLE_THEMES: CASTLE_THEMES,
     MAX_CASTLE_LEVEL: MAX_CASTLE_LEVEL,
     MAX_GEAR_LEVEL: MAX_GEAR_LEVEL,
@@ -319,12 +269,13 @@
     gemsForCapture: gemsForCapture,
     BASE_UPGRADE_COST: BASE_UPGRADE_COST,
     BASE_GOLD_PER_TICK: BASE_GOLD_PER_TICK,
-    BASE_TROOP_PER_SEC: BASE_TROOP_PER_SEC,
+    BASE_TROOP_PER_MIN: BASE_TROOP_PER_MIN,
     BASE_DEFENSE_PCT_PER_LV: BASE_DEFENSE_PCT_PER_LV,
     LEVEL_GROWTH_MULT: LEVEL_GROWTH_MULT,
     upgradeCostForLevel: upgradeCostForLevel,
     castleGoldRate: castleGoldRate,
     castleTroopRate: castleTroopRate,
+    castleTroopRatePerSec: castleTroopRatePerSec,
     castleTroopCap: castleTroopCap,
     castleDefenseBonusPct: castleDefenseBonusPct,
     castleDefenseMult: castleDefenseMult,
@@ -333,6 +284,5 @@
     createMetaState: createMetaState,
     gearById: gearById,
     computeBonuses: computeBonuses,
-    stepBoosts: stepBoosts,
   };
 })(window);

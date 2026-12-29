@@ -528,7 +528,7 @@ html, body {
 }
 #minimap-wrap {
   width: 100%;
-  aspect-ratio: 3000 / 2520;
+  aspect-ratio: 3600 / 2160;
   border-radius: 12px;
   overflow: hidden;
   border: 1.5px solid rgba(231, 184, 79, 0.85);
@@ -1074,20 +1074,7 @@ html, body {
 }
 .gi-action-btn.equipped { background: rgba(47,128,255,0.28); border-color: #7cc6ff; color: #dff2ff; }
 
-/* ---- Kingdom Hub (Skill Tree, Advisors, Temple Boosts) ---- */
-.tab-bar { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; margin-bottom: 10px; }
-.k-tab {
-  min-height: 36px;
-  border-radius: 11px;
-  border: 1px solid rgba(255,255,255,0.18);
-  background: rgba(255,255,255,0.06);
-  color: #dce6f5;
-  font-family: inherit;
-  font-size: 0.76rem;
-  font-weight: 800;
-  cursor: pointer;
-}
-.k-tab.active { background: rgba(231,184,79,0.26); border-color: var(--gold); color: #fff4c9; }
+/* ---- Kingdom Hub (Skill Tree Only) ---- */
 .skill-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 7px; text-align: center; }
 .skill-branch {
   padding: 7px;
@@ -1123,20 +1110,6 @@ html, body {
 .skill-node.locked { opacity: 0.55; }
 .skill-node strong { display: block; font-size: 0.74rem; }
 .skill-node span { display: block; font-size: 0.65rem; color: #ffe185; }
-
-.adv-list { display: flex; flex-direction: column; gap: 7px; text-align: right; }
-.adv-card {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 9px 10px;
-  border-radius: 13px;
-  background: rgba(255,255,255,0.05);
-  border: 1px solid rgba(231,184,79,0.32);
-}
-.adv-info strong { display: block; font-size: 0.84rem; color: #fff4d2; }
-.adv-info span { display: block; font-size: 0.68rem; color: var(--text-dim); }
 
 /* ---- Theme Picker ---- */
 .theme-picker-wrap { margin-bottom: 12px; text-align: right; }

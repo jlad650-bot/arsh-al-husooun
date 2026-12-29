@@ -1,19 +1,21 @@
 /* =====================================================================
-   عرش الحصون — 10,000-Castle Grand Continent Generator & Spatial Index
+   عرش الحصون v3.5 — Stylized Real-World 10,000-Castle Map Generator
+   7 Continents, Oceans, Real Seas, Major Winding Rivers (NO central lake),
+   20 Natural Small Scattered Mountain Clusters, 6 Strait Bridges & A*
    ===================================================================== */
 (function (global) {
   'use strict';
 
   var TOTAL_CASTLES = 10000;
-  var WORLD_W = 3000;
-  var WORLD_D = 2520;
+  var WORLD_W = 3600;
+  var WORLD_D = 2160;
   var HALF_W = WORLD_W * 0.5;
   var HALF_D = WORLD_D * 0.5;
-  var MIN_CASTLE_DIST = 16.0;
+  var MIN_CASTLE_DIST = 11.2;
 
   // Spatial Hash Grid for O(1) picking, culling & LOD swapping
-  var GRID_COLS = 40;
-  var GRID_ROWS = 34;
+  var GRID_COLS = 48;
+  var GRID_ROWS = 30;
   var CELL_W = WORLD_W / GRID_COLS;
   var CELL_D = WORLD_D / GRID_ROWS;
 
@@ -32,64 +34,221 @@
   var BIOME_HIGHLAND = 2;
   var BIOME_SNOW = 3;
 
-  // 7 Continuous Connected Sculpted Mountain Ranges (strictly on dry land, clear of capitals & bridges)
+  // Convert real-world geographic (longitude, latitude) degrees into world (x, z)
+  // North = negative z, South = positive z, centered around lat 16°N for balanced framing
+  function ll(lon, lat) {
+    var x = (lon / 180.0) * (HALF_W * 0.96);
+    var z = -((lat - 16.0) / 70.0) * (HALF_D * 0.94);
+    return [x, z];
+  }
+
+  function polyToWorld(lonLatPts) {
+    var out = new Array(lonLatPts.length);
+    for (var i = 0; i < lonLatPts.length; i++) out[i] = ll(lonLatPts[i][0], lonLatPts[i][1]);
+    return out;
+  }
+
+  // Stylized recognizable real-world continents & major islands (in [lon, lat] degrees)
+  var CONTINENT_POLYS_LL = [
+    // North America (Alaska, Canada, Hudson Bay hint, US East/West, Florida, Mexico, Central America)
+    [
+      [-167, 66], [-156, 71], [-134, 69], [-115, 68], [-98, 69], [-85, 66],
+      [-80, 62], [-91, 59], [-93, 55], [-81, 52], [-77, 57], [-74, 62],
+      [-64, 60], [-56, 52], [-61, 45], [-68, 44], [-71, 41], [-76, 36],
+      [-81, 30], [-80, 25], [-82, 25], [-84, 30], [-90, 29], [-97, 26],
+      [-96, 19], [-91, 19], [-87, 21], [-88, 16], [-83, 15], [-82, 10],
+      [-78, 8], [-82, 7], [-86, 11], [-92, 15], [-104, 19], [-110, 24],
+      [-113, 30], [-117, 32], [-122, 37], [-125, 43], [-125, 49], [-134, 56],
+      [-146, 61], [-156, 56], [-164, 55], [-166, 61],
+    ],
+    // Greenland
+    [
+      [-52, 60], [-42, 60], [-32, 66], [-20, 72], [-18, 79], [-32, 82],
+      [-52, 81], [-66, 78], [-62, 72], [-56, 66],
+    ],
+    // Cuba / Caribbean hint
+    [[-85, 22], [-75, 20], [-74, 21.5], [-82, 23]],
+    // South America (Colombia, Venezuela, Brazil, Argentina, Patagonia, Chile, Peru)
+    [
+      [-78, 9], [-72, 12], [-61, 9], [-51, 3], [-42, -3], [-35, -6],
+      [-37, -14], [-41, -22], [-48, -26], [-53, -34], [-60, -39], [-66, -46],
+      [-67, -54], [-73, -53], [-75, -43], [-72, -33], [-71, -22], [-78, -12],
+      [-81, -4], [-79, 2],
+    ],
+    // Europe (Iberia, France, Italy, Balkans, Greece, Scandinavia, Eastern Europe -> Urals)
+    [
+      [-9, 37], [-9, 43], [-2, 44], [-4, 48], [2, 51], [8, 54], [9, 57],
+      [11, 54], [19, 55], [22, 59], [18, 60], [12, 56], [10, 59], [5, 62],
+      [12, 66], [20, 70], [31, 70], [42, 67], [56, 68], [60, 62], [58, 50],
+      [44, 46], [39, 44], [34, 45], [28, 46], [28, 41], [23, 37], [19, 40],
+      [14, 45], [17, 40], [15, 38], [11, 43], [6, 43], [3, 42], [0, 38], [-5, 36],
+    ],
+    // British Isles
+    [[-6, 50], [1, 51], [1.5, 53], [-2, 58], [-6, 57], [-5, 53]],
+    [[-10, 52], [-6, 52], [-6, 55], [-9.5, 54.5]],
+    // Iceland
+    [[-24, 64], [-14, 64.5], [-15, 66.3], [-23, 66]],
+    // Africa (Morocco, Mediterranean, Suez, Horn, Mozambique, Cape, Gulf of Guinea, Senegal)
+    [
+      [-17, 15], [-16, 21], [-12, 28], [-9, 33], [-5, 36], [2, 37], [10, 37],
+      [12, 33], [20, 32], [26, 31], [32, 31], [34, 27], [38, 20], [43, 12],
+      [51, 11], [48, 4], [41, -2], [40, -11], [36, -18], [33, -25],
+      [27, -33], [18, -34], [15, -26], [12, -17], [13, -7], [9, -1],
+      [9, 4], [2, 6], [-5, 5], [-12, 7], [-16, 12],
+    ],
+    // Madagascar
+    [[44, -25], [47, -25], [50, -13], [48, -14], [44, -20]],
+    // Asia (Turkey, Levant, Arabian Peninsula, Iran, India, Indochina, China, Korea, Siberia -> Urals)
+    [
+      [26, 41], [34, 42], [42, 42], [49, 40], [56, 47], [58, 62], [60, 68],
+      [76, 72], [102, 76], [126, 73], [148, 71], [174, 66], [170, 60],
+      [161, 56], [156, 51], [142, 55], [135, 45], [129, 39], [128, 35],
+      [124, 38], [120, 39], [121, 32], [121, 25], [116, 22], [109, 20],
+      [109, 13], [104, 10], [102, 13], [100, 7], [104, 2], [100, 4],
+      [97, 13], [92, 22], [87, 21], [81, 15], [77, 8], [73, 15], [70, 22],
+      [66, 25], [58, 25], [52, 27], [48, 30], [50, 26], [56, 24], [59, 22],
+      [53, 16], [44, 12], [41, 17], [37, 24], [34, 28], [35, 33], [36, 36],
+      [27, 36],
+    ],
+    // Sri Lanka
+    [[79.5, 6], [82, 7.5], [81, 9.8], [79.5, 8.2]],
+    // Japan
+    [[130, 31], [134, 33], [141, 36], [145, 43], [142, 44], [138, 37], [131, 34]],
+    // Sumatra & Java
+    [[95, 5], [100, 1], [105, -6], [102, -5], [96, 1]],
+    [[106, -6.5], [115, -7.8], [114, -8.8], [106, -7.4]],
+    // Borneo
+    [[109, -2], [117, -3], [119, 3], [116, 7], [111, 2]],
+    // Philippines
+    [[120, 13], [126, 7], [126, 13], [122, 18.5], [120, 16]],
+    // New Guinea
+    [[131, -2], [141, -3], [150, -9], [146, -9.5], [136, -5]],
+    // Australia
+    [
+      [114, -22], [122, -17], [131, -12], [136, -12], [138, -16], [142, -11],
+      [146, -17], [153, -26], [151, -35], [146, -38], [139, -35], [132, -32],
+      [124, -33], [115, -34], [113, -26],
+    ],
+    // Tasmania
+    [[144.8, -41], [148, -41], [147, -43.5], [145, -43]],
+    // New Zealand
+    [[173, -35], [178, -37], [175, -42], [170, -45], [167, -46], [169, -42], [172, -38]],
+  ];
+
+  var LAND_POLYS = CONTINENT_POLYS_LL.map(polyToWorld);
+
+  // Inland sea cutouts (Black Sea & Caspian Sea — clean crisp real seas!)
+  var INLAND_SEAS_LL = [
+    [[28, 42], [33, 41.5], [40, 42], [41, 44], [36, 45.5], [30, 46]],     // Black Sea
+    [[48, 37], [53, 37], [54, 42], [51, 46], [47, 45], [48.5, 40]],       // Caspian Sea
+  ];
+  var INLAND_SEAS = INLAND_SEAS_LL.map(polyToWorld);
+
+  // Major Real-World Rivers (winding smooth polylines in [lon, lat], plus river width in world units!)
+  var RIVERS_LL = [
+    { name: 'النيل',         w: 9.0,  pts: [[32, 0], [31, 6], [32.5, 11], [32.6, 15.5], [31.8, 19], [32.8, 23], [31.4, 27], [31.2, 31.4]] },
+    { name: 'دجلة والفرات',  w: 7.5,  pts: [[38, 38], [41, 36.2], [43.5, 34.2], [45.8, 31.8], [48.3, 29.8]] },
+    { name: 'دجلة',          w: 6.5,  pts: [[41.5, 38.2], [43.4, 36.0], [44.5, 33.4], [47.2, 31.0]] },
+    { name: 'الأمازون',      w: 11.5, pts: [[-75, -5], [-70, -3.5], [-64, -3.2], [-58, -2.5], [-52, -0.8], [-49, 0.2]] },
+    { name: 'بارانا',        w: 8.0,  pts: [[-49, -18], [-53, -23], [-56, -27], [-59.5, -31.5], [-58, -34.5]] },
+    { name: 'المسيسيبي',     w: 8.8,  pts: [[-94, 46], [-91.5, 42], [-90, 38], [-90.5, 34], [-91.2, 31], [-89.5, 29.1]] },
+    { name: 'الدانوب',       w: 7.0,  pts: [[9.5, 48.2], [14.5, 48.2], [18.8, 47.4], [21.5, 44.8], [26, 44.1], [29.4, 45.2]] },
+    { name: 'الفولغا',       w: 7.5,  pts: [[35, 57], [41, 56.5], [46, 55.2], [49, 52.8], [46.5, 49.0], [48.2, 46.0]] },
+    { name: 'السند',         w: 7.8,  pts: [[77, 34.5], [73.2, 32.5], [70.8, 29.2], [68.4, 26.2], [67.6, 23.8]] },
+    { name: 'الغانج',        w: 8.2,  pts: [[79, 30.2], [81.5, 27.6], [85.2, 25.5], [88.5, 24.0], [90.4, 22.0]] },
+    { name: 'اليانغتسي',     w: 9.2,  pts: [[97, 31.8], [102, 29.0], [107, 29.6], [112.5, 30.2], [117.5, 30.8], [121.6, 31.2]] },
+    { name: 'النهر الأصفر',  w: 7.8,  pts: [[98, 35.2], [104, 36.2], [108.5, 40.2], [111.5, 35.2], [116.5, 36.6], [119.2, 37.8]] },
+    { name: 'الكونغو',       w: 8.8,  pts: [[27, -4.5], [25, 0.2], [20.5, 1.5], [16.5, -1.8], [12.8, -5.8]] },
+    { name: 'النيجر',        w: 7.6,  pts: [[-9, 10.5], [-4.5, 15.0], [0.2, 16.2], [4.0, 12.2], [6.4, 8.2], [6.2, 4.8]] },
+    { name: 'أوبي',          w: 7.8,  pts: [[82, 52.5], [76, 56.5], [69, 61.0], [67.5, 65.5], [72.5, 68.5]] },
+    { name: 'موراي',         w: 6.8,  pts: [[148, -35.8], [144.5, -35.4], [141, -34.2], [139.0, -35.5]] },
+  ];
+
+  // Expand each river smoothly with subtle meanders so channels flow organically!
+  function buildWorldRivers() {
+    return RIVERS_LL.map(function (rv, rIdx) {
+      var raw = polyToWorld(rv.pts);
+      var smooth = [];
+      for (var i = 0; i < raw.length - 1; i++) {
+        var ax = raw[i][0], az = raw[i][1];
+        var bx = raw[i + 1][0], bz = raw[i + 1][1];
+        var segL = Math.hypot(bx - ax, bz - az);
+        var nx = -(bz - az) / Math.max(1, segL);
+        var nz = (bx - ax) / Math.max(1, segL);
+        var steps = Math.max(4, Math.ceil(segL / 22));
+        for (var k = 0; k < steps; k++) {
+          var t = k / steps;
+          var wave = Math.sin(t * Math.PI * 2 + rIdx * 1.3 + i * 2.1) * Math.min(11, segL * 0.08) * Math.sin(t * Math.PI);
+          smooth.push([ax + (bx - ax) * t + nx * wave, az + (bz - az) * t + nz * wave]);
+        }
+      }
+      smooth.push(raw[raw.length - 1]);
+      var minX = 1e9, maxX = -1e9, minZ = 1e9, maxZ = -1e9;
+      for (var j = 0; j < smooth.length; j++) {
+        if (smooth[j][0] < minX) minX = smooth[j][0];
+        if (smooth[j][0] > maxX) maxX = smooth[j][0];
+        if (smooth[j][1] < minZ) minZ = smooth[j][1];
+        if (smooth[j][1] > maxZ) maxZ = smooth[j][1];
+      }
+      return { name: rv.name, w: rv.w, pts: smooth, minX: minX - rv.w * 2, maxX: maxX + rv.w * 2, minZ: minZ - rv.w * 2, maxZ: maxZ + rv.w * 2 };
+    });
+  }
+  var WORLD_RIVERS = buildWorldRivers();
+
+  // 20 Natural Small Scattered Multi-Peak Mountain Clusters matching real-world mountain belts!
+  // (compact overlapping lobes — NO worm/snake curves!)
+  function clusterLL(id, biome, height, lon, lat, lobeSpecs) {
+    var lobes = lobeSpecs.map(function (sp) {
+      var p = ll(lon + sp[0], lat + sp[1]);
+      return { x: p[0], z: p[1], r: sp[2], h: sp[3] };
+    });
+    return { id: id, biome: biome, height: height, lobes: lobes };
+  }
+
   var MOUNTAIN_RANGES = [
-    {
-      id: 'north_alpine',
-      name: 'سلسلة الشمال الجليدية',
-      biome: 'snow',
-      halfWidth: 20,
-      height: 15.5,
-      pts: [[-720, -640], [-480, -785], [-210, -860], [120, -855], [390, -775], [630, -640]],
-    },
-    {
-      id: 'east_spine',
-      name: 'سلسلة الشرق الصخرية',
-      biome: 'rock',
-      halfWidth: 20,
-      height: 14.0,
-      pts: [[790, -340], [855, -165], [875, 25], [845, 215], [790, 340]],
-    },
-    {
-      id: 'west_shield',
-      name: 'سلسلة الدرع الغربي',
-      biome: 'rock',
-      halfWidth: 18,
-      height: 13.0,
-      pts: [[-525, 295], [-465, 235], [-395, 200], [-320, 215], [-270, 275]],
-    },
-    {
-      id: 'sw_ridge',
-      name: 'سلسلة الجنوب الغربي',
-      biome: 'rock',
-      halfWidth: 18,
-      height: 12.5,
-      pts: [[-760, 575], [-600, 660], [-420, 695], [-230, 670]],
-    },
-    {
-      id: 'se_desert',
-      name: 'سلسلة الرمال الحمراء',
-      biome: 'desert',
-      halfWidth: 19,
-      height: 11.5,
-      pts: [[175, 425], [335, 490], [505, 520], [645, 475]],
-    },
-    {
-      id: 'crown_east',
-      name: 'سلسلة التاج الشرقية',
-      biome: 'rock',
-      halfWidth: 18,
-      height: 12.5,
-      pts: [[380, -350], [490, -275], [545, -155], [505, -45]],
-    },
-    {
-      id: 'far_west',
-      name: 'سلسلة الحارس الغربي',
-      biome: 'snow',
-      halfWidth: 19,
-      height: 13.5,
-      pts: [[-880, -200], [-830, -25], [-795, 165], [-775, 340]],
-    },
+    // North America — Rockies & Sierra (3)
+    clusterLL('rockies_n', 'snow',   15.5, -118, 53, [[0, 0, 24, 1.0], [2.4, -1.6, 18, 0.72], [-2.2, 1.5, 17, 0.65]]),
+    clusterLL('rockies_c', 'rock',   14.2, -109, 41, [[0, 0, 25, 1.0], [2.2, -1.5, 18, 0.7],  [-2.0, 1.8, 17, 0.62]]),
+    clusterLL('alaska_pk', 'snow',   16.0, -148, 63, [[0, 0, 22, 1.0], [3.0, -1.0, 16, 0.72], [-2.5, 0.8, 15, 0.62]]),
+
+    // South America — Andes (3)
+    clusterLL('andes_n',   'rock',   14.5, -75, -10, [[0, 0, 20, 1.0], [1.6, -2.0, 15, 0.7],  [-1.2, 2.2, 15, 0.64]]),
+    clusterLL('andes_c',   'snow',   15.5, -69, -22, [[0, 0, 21, 1.0], [1.5, -2.1, 16, 0.72], [-1.3, 2.0, 15, 0.64]]),
+    clusterLL('andes_s',   'snow',   14.0, -71, -39, [[0, 0, 19, 1.0], [1.2, -2.2, 14, 0.68], [-1.0, 2.2, 14, 0.6]]),
+
+    // Europe — Alps, Pyrenees & Caucasus (3)
+    clusterLL('alps',      'snow',   15.2,   10, 46.5, [[0, 0, 20, 1.0], [2.6, 0.4, 15, 0.72], [-2.4, -0.5, 15, 0.65]]),
+    clusterLL('scand_pk',  'snow',   13.8,   15, 64,   [[0, 0, 21, 1.0], [2.0, 2.2, 16, 0.68], [-1.8, -1.6, 15, 0.6]]),
+    clusterLL('caucasus',  'snow',   14.5,   44, 42.8, [[0, 0, 19, 1.0], [2.2, -0.8, 14, 0.7], [-2.0, 0.8, 14, 0.64]]),
+
+    // Africa — Atlas & Ethiopian Highlands & Kilimanjaro (3)
+    clusterLL('atlas',     'desert', 12.2,   -4, 32,   [[0, 0, 20, 1.0], [2.5, 0.7, 15, 0.72], [-2.2, -0.8, 15, 0.64]]),
+    clusterLL('ethiopia',  'rock',   13.5,   39, 9.5,  [[0, 0, 22, 1.0], [2.2, -1.4, 16, 0.72], [-2.0, 1.5, 16, 0.62]]),
+    clusterLL('kiliman',   'snow',   13.8,   36, -3,   [[0, 0, 18, 1.0], [1.8, 1.4, 14, 0.68], [-1.6, -1.4, 13, 0.58]]),
+
+    // Middle East — Asir/Hijaz & Zagros (2)
+    clusterLL('asir',      'desert', 11.4,   42.5, 20.5, [[0, 0, 17, 1.0], [1.6, -1.8, 13, 0.72], [-1.2, 1.8, 13, 0.62]]),
+    clusterLL('zagros',    'desert', 12.8,   52, 32,     [[0, 0, 21, 1.0], [2.4, -1.6, 15, 0.74], [-2.2, 1.6, 15, 0.64]]),
+
+    // Asia — Himalayas, Tibet, Altai & Urals (4)
+    clusterLL('himal_w',   'snow',   17.5,   79, 32.5, [[0, 0, 26, 1.0], [2.8, -1.2, 19, 0.76], [-2.6, 1.2, 18, 0.68]]),
+    clusterLL('himal_e',   'snow',   18.0,   92, 29.5, [[0, 0, 27, 1.0], [2.8, 1.0, 20, 0.78],  [-2.6, -0.8, 19, 0.68]]),
+    clusterLL('altai',     'snow',   15.0,   92, 48,   [[0, 0, 25, 1.0], [2.6, -1.4, 18, 0.72], [-2.4, 1.4, 17, 0.64]]),
+    clusterLL('urals',     'rock',   13.8,   60, 58,   [[0, 0, 22, 1.0], [1.0, 3.0, 16, 0.7],   [-1.0, -2.8, 16, 0.62]]),
+
+    // Australia — Great Dividing Range & Red Centre (2)
+    clusterLL('aus_div',   'rock',   12.0,  149, -29,  [[0, 0, 20, 1.0], [1.0, -2.4, 15, 0.72], [-1.0, 2.2, 15, 0.64]]),
+    clusterLL('aus_uluru', 'desert', 10.6,  131, -25,  [[0, 0, 18, 1.0], [2.2, 0.8, 13, 0.7],   [-2.0, -0.8, 13, 0.6]]),
+  ];
+
+  // 6 Strategic Sea-Strait Stone Bridges linking the real-world continents!
+  var BRIDGES_LL = [
+    { a: [-5.6, 36.1],  b: [-5.6, 35.4],  label: 'جسر جبل طارق' },
+    { a: [32.3, 30.8],  b: [33.4, 30.3],  label: 'معبر السويس' },
+    { a: [43.3, 12.6],  b: [42.6, 11.7],  label: 'جسر باب المندب' },
+    { a: [103.5, 1.8],  b: [129.0, -13.0],label: 'معبر المحيط الهندي' },
+    { a: [-167.0, 65.5],b: [173.0, 66.0], label: 'جسر بيرنغ الشمالي' },
+    { a: [-2.0, 50.8],  b: [0.5, 49.4],   label: 'جسر القنال' },
   ];
 
   function distPointToSegSq(px, pz, ax, az, bx, bz) {
@@ -112,16 +271,83 @@
     return Math.sqrt(distPointToSegSq(px, pz, ax, az, bx, bz));
   }
 
+  // Exact fast point-in-polygon + closest edge signed distance (for crisp coasts!)
+  function pointInPoly(px, pz, poly) {
+    var inside = false;
+    for (var i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      var xi = poly[i][0], zi = poly[i][1];
+      var xj = poly[j][0], zj = poly[j][1];
+      var intersect = ((zi > pz) !== (zj > pz)) && (px < (xj - xi) * (pz - zi) / (zj - zi + 1e-9) + xi);
+      if (intersect) inside = !inside;
+    }
+    return inside;
+  }
+
+  function polySignedDist(px, pz, poly) {
+    var minD2 = 1e12;
+    for (var i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+      var d2 = distPointToSegSq(px, pz, poly[j][0], poly[j][1], poly[i][0], poly[i][1]);
+      if (d2 < minD2) minD2 = d2;
+    }
+    var d = Math.sqrt(minD2);
+    return pointInPoly(px, pz, poly) ? d : -d;
+  }
+
+  // Precompute bounding boxes for lightning-fast heightfield evaluation
+  var POLY_BOUNDS = LAND_POLYS.map(function (poly) {
+    var minX = 1e9, maxX = -1e9, minZ = 1e9, maxZ = -1e9;
+    for (var i = 0; i < poly.length; i++) {
+      if (poly[i][0] < minX) minX = poly[i][0];
+      if (poly[i][0] > maxX) maxX = poly[i][0];
+      if (poly[i][1] < minZ) minZ = poly[i][1];
+      if (poly[i][1] > maxZ) maxZ = poly[i][1];
+    }
+    return { minX: minX - 45, maxX: maxX + 45, minZ: minZ - 45, maxZ: maxZ + 45 };
+  });
+
+  var SEA_BOUNDS = INLAND_SEAS.map(function (poly) {
+    var minX = 1e9, maxX = -1e9, minZ = 1e9, maxZ = -1e9;
+    for (var i = 0; i < poly.length; i++) {
+      if (poly[i][0] < minX) minX = poly[i][0];
+      if (poly[i][0] > maxX) maxX = poly[i][0];
+      if (poly[i][1] < minZ) minZ = poly[i][1];
+      if (poly[i][1] > maxZ) maxZ = poly[i][1];
+    }
+    return { minX: minX - 24, maxX: maxX + 24, minZ: minZ - 24, maxZ: maxZ + 24 };
+  });
+
+  function queryRiverDistance(x, z) {
+    var minMargin = 1e9;
+    var minDist = 1e9;
+    var best = null;
+    for (var r = 0; r < WORLD_RIVERS.length; r++) {
+      var rv = WORLD_RIVERS[r];
+      if (x < rv.minX || x > rv.maxX || z < rv.minZ || z > rv.maxZ) continue;
+      var pts = rv.pts;
+      for (var i = 0; i < pts.length - 1; i++) {
+        var d = distPointToSeg(x, z, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]);
+        var margin = d - rv.w * 0.55;
+        if (margin < minMargin) {
+          minMargin = margin;
+          minDist = d;
+          best = rv;
+        }
+      }
+    }
+    return { dist: minDist, margin: minMargin, river: best };
+  }
+
   function queryMountainDistance(x, z) {
     var minDist = 1e9;
     var minMargin = 1e9;
     var nearestRange = null;
     for (var r = 0; r < MOUNTAIN_RANGES.length; r++) {
       var rg = MOUNTAIN_RANGES[r];
-      var pts = rg.pts;
-      for (var i = 0; i < pts.length - 1; i++) {
-        var d = distPointToSeg(x, z, pts[i][0], pts[i][1], pts[i + 1][0], pts[i + 1][1]);
-        var margin = d - rg.halfWidth;
+      var lobes = rg.lobes;
+      for (var i = 0; i < lobes.length; i++) {
+        var lb = lobes[i];
+        var d = Math.hypot(x - lb.x, z - lb.z);
+        var margin = d - lb.r;
         if (margin < minMargin) {
           minMargin = margin;
           minDist = d;
@@ -133,11 +359,10 @@
   }
 
   function castleAvoidRadius(type) {
-    // Visual plinth outer radius + safe army clearance margin
-    if (type === 3) return 5.8;
-    if (type === 2) return 4.6;
-    if (type === 1) return 3.9;
-    return 3.4;
+    if (type === 3) return 5.4;
+    if (type === 2) return 4.3;
+    if (type === 1) return 3.6;
+    return 3.1;
   }
 
   function mulberry32(a) {
@@ -184,88 +409,96 @@
     return t * t * (3 - 2 * t);
   }
 
-  /* ---- Continent Heightfield & Biome Field ---- */
+  /* ---- Real-World Heightfield & Biome Field ---- */
+  function sampleLandSignedDist(x, z) {
+    var best = -1e9;
+    // Slight organic coastline wobble preserving crisp recognizable silhouettes!
+    var wobble = (fbm(x * 0.0085 + 2.1, z * 0.0085 - 1.4, 3) - 0.5) * 14.0;
+    for (var i = 0; i < LAND_POLYS.length; i++) {
+      var b = POLY_BOUNDS[i];
+      if (x < b.minX || x > b.maxX || z < b.minZ || z > b.maxZ) continue;
+      var sd = polySignedDist(x, z, LAND_POLYS[i]) + wobble * 0.65;
+      if (sd > best) best = sd;
+    }
+    // Carve Black Sea & Caspian Sea cleanly!
+    if (best > -12) {
+      for (var s = 0; s < INLAND_SEAS.length; s++) {
+        var sb = SEA_BOUNDS[s];
+        if (x < sb.minX || x > sb.maxX || z < sb.minZ || z > sb.maxZ) continue;
+        var seaSD = polySignedDist(x, z, INLAND_SEAS[s]) - wobble * 0.3;
+        if (seaSD > 0 && -seaSD < best) best = -seaSD;
+      }
+    }
+    return best;
+  }
+
   function sampleContinentHeight(x, z) {
-    // Normalize into reference 1040x880 design coordinates so rivers, gulf & ridges scale seamlessly!
-    var sx = x * (520 / HALF_W);
-    var sz = z * (440 / HALF_D);
-    var nx = sx / 520;
-    var nz = sz / 440;
+    var sd = sampleLandSignedDist(x, z);
+    var landMask = smoothstep(-10.0, 18.0, sd);
+    if (landMask <= 0.001) {
+      return -8.5 + smoothstep(-95.0, -10.0, sd) * 4.5;
+    }
+    var hills = fbm(x * 0.006 - 4.1, z * 0.006 + 2.8, 3);
+    var elev = -4.0 + landMask * (6.2 + hills * 6.5);
 
-    // Dramatic sweeping multi-lobe continent silhouette with bays & inland sea!
-    var baseDist = Math.sqrt(nx * nx * 1.04 + nz * nz * 1.08);
-    var coastWarp = fbm(sx * 0.0052 + 2.4, sz * 0.0052 - 1.7, 4);
-    var landMask = 1.0 - smoothstep(0.62, 0.94, baseDist + (coastWarp - 0.5) * 0.34);
+    // Add gentle natural real-world plateau elevation (Tibet/Central Asia/Andes/Greenland)
+    var lat = 16.0 - (z / (HALF_D * 0.94)) * 70.0;
+    var lon = (x / (HALF_W * 0.96)) * 180.0;
+    if (lon > 76 && lon < 104 && lat > 27 && lat < 39) elev += 3.5 * landMask;
 
-    // Great central turquoise inland sea (Gulf of the Crown)
-    var gx = (sx + 18) / 145;
-    var gz = (sz + 8) / 108;
-    var gulfWarp = fbm(sx * 0.011 + 6.3, sz * 0.011 - 4.1, 3);
-    var gulf = Math.sqrt(gx * gx + gz * gz) + (coastWarp - 0.5) * 0.42 + (gulfWarp - 0.5) * 0.34;
-    var gulfCarve = 1.0 - smoothstep(0.32, 0.85, gulf);
-    // Keep a dramatic central crown island rising inside the gulf!
-    var cx = (sx + 18) / 48;
-    var cz = (sz + 8) / 42;
-    var crownIsland = 1.0 - smoothstep(0.30, 0.96, Math.sqrt(cx * cx + cz * cz) + (gulfWarp - 0.5) * 0.28);
-    gulfCarve = Math.max(0, gulfCarve * (1.0 - crownIsland * 1.05));
+    // Carve natural winding river valleys gently into land!
+    var rv = queryRiverDistance(x, z);
+    if (rv.river && rv.dist < rv.river.w * 1.45) {
+      var rCut = 1.0 - smoothstep(rv.river.w * 0.15, rv.river.w * 1.45, rv.dist);
+      elev = Math.max(0.45, elev - rCut * Math.max(0, elev - 0.65));
+    }
 
-    // Scenic river canyons cutting diagonally from northern peaks to gulf
-    var rx1 = Math.sin(sz * 0.011 + 0.6) * 62 - 90;
-    var river1 = (1.0 - smoothstep(0, 14, Math.abs(sx - rx1))) * (sz < -10 && sz > -310 ? 1 : 0);
-
-    var hills = fbm(sx * 0.011 - 4.1, sz * 0.011 + 2.8, 4);
-    var rWarpX = fbm(sx * 0.009 + 1.1, sz * 0.009 + 4.3, 3) * 48;
-    var rWarpZ = fbm(sx * 0.009 - 3.7, sz * 0.009 - 1.9, 3) * 48;
-    var ridgeNoise = Math.abs(fbm((sx + rWarpX) * 0.013 + 7.2, (sz + rWarpZ) * 0.013 - 3.5, 3) - 0.5) * 2.0;
-    var ridge = Math.pow(Math.max(0, 1.0 - ridgeNoise), 1.65);
-    var swRidgeNoise = Math.abs(fbm((sx - rWarpZ * 0.7) * 0.016 - 3.1, (sz + rWarpX * 0.7) * 0.016 + 5.7, 3) - 0.5) * 2.0;
-    var swRidge = Math.pow(Math.max(0, 1.0 - swRidgeNoise), 1.9);
-
-    // Dramatic alpine spines in north, east & scenic ridges framing the western plains
-    var northRange = smoothstep(-20, -290, sz) * landMask;
-    var eastRange = smoothstep(120, 390, sx) * smoothstep(-280, -20, sz) * landMask;
-    var westHills = smoothstep(-80, -320, sx) * smoothstep(-10, 260, sz) * landMask * 0.58;
-
-    var rawLand = landMask * (1.0 - gulfCarve * 0.95);
-    var elev = -10.0 + smoothstep(0.05, 0.55, rawLand) * (13.5 + hills * 13.5);
-    elev += ridge * 16.5 * northRange;
-    elev += ridge * 11.5 * eastRange;
-    elev += swRidge * 9.5 * westHills;
-    elev += crownIsland * 9.5;
-    elev -= river1 * 5.2;
-
-    // Carve connected, continuous sculpted ridge spines directly into the 3D terrain mesh!
+    // Raise our 20 compact natural mountain clusters directly into the terrain mesh!
     for (var mr = 0; mr < MOUNTAIN_RANGES.length; mr++) {
       var mrg = MOUNTAIN_RANGES[mr];
-      var mpts = mrg.pts;
-      var bestD = 1e9;
-      for (var mi = 0; mi < mpts.length - 1; mi++) {
-        var md = distPointToSeg(x, z, mpts[mi][0], mpts[mi][1], mpts[mi + 1][0], mpts[mi + 1][1]);
-        if (md < bestD) bestD = md;
+      var lobes = mrg.lobes;
+      var peakLift = 0;
+      for (var mi = 0; mi < lobes.length; mi++) {
+        var lb = lobes[mi];
+        var md = Math.hypot(x - lb.x, z - lb.z);
+        var outer = lb.r * 1.9;
+        if (md < outer) {
+          var tM = 1.0 - smoothstep(0, outer, md);
+          var crag = 0.84 + 0.32 * noise2(x * 0.05 + mr * 2.7, z * 0.05 - mi * 1.9);
+          var lift = Math.pow(tM, 1.45) * mrg.height * lb.h * crag;
+          if (lift > peakLift) peakLift = lift;
+        }
       }
-      var outer = mrg.halfWidth * 1.9;
-      if (bestD < outer) {
-        var tRidge = 1.0 - smoothstep(0, outer, bestD);
-        var crag = 0.84 + 0.32 * noise2(x * 0.045 + mr * 3.1, z * 0.045 - mr * 1.9);
-        elev += Math.pow(tRidge, 1.35) * mrg.height * crag;
-      }
+      elev += peakLift;
     }
 
     return elev;
   }
 
   function sampleBiome(x, z, elev) {
-    var sx = x * (520 / HALF_W);
-    var sz = z * (440 / HALF_D);
-    var moisture = fbm(sx * 0.0048 + 11.3, sz * 0.0048 - 5.2, 3);
-    // Northern alpine zone = Snow Peaks
-    if (sz < -175 + (moisture - 0.5) * 90 && elev > 6.0) return BIOME_SNOW;
-    if (elev > 17.5) return BIOME_SNOW;
-    // South-East continent = Golden Desert Dunes
-    if (sx > 45 + (moisture - 0.5) * 120 && sz > -40 + (moisture - 0.5) * 110) return BIOME_DESERT;
-    // Elevated crags = Highlands
-    if (elev > 10.6 || (sz < -90 && moisture < 0.48)) return BIOME_HIGHLAND;
-    // Lush Emerald Plains
+    var lon = (x / (HALF_W * 0.96)) * 180.0;
+    var lat = 16.0 - (z / (HALF_D * 0.94)) * 70.0;
+    var n = (fbm(x * 0.0045 + 7.2, z * 0.0045 - 3.9, 3) - 0.5) * 8.0;
+
+    // Arctic, Greenland, northern Canada, northern Siberia & extreme Andes peaks -> SNOW
+    if (lat > 61 + n * 0.6) return BIOME_SNOW;
+    if (lon > -66 && lon < -18 && lat > 58) return BIOME_SNOW; // Greenland
+    if (elev > 16.5) return BIOME_SNOW;
+    if (lon > 75 && lon < 102 && lat > 28 && lat < 38 && elev > 8.5) return BIOME_SNOW; // Tibet
+
+    // Iconic Deserts: Sahara, Arabian Peninsula, Iran/Central Asia, Gobi, Australian Outback, SW US
+    var isSahara = lon > -17 && lon < 37 && lat > 15 + n * 0.45 && lat < 33 + n * 0.35;
+    var isArabia = lon > 34 && lon < 60 && lat > 12 && lat < 32;
+    var isCentralAsia = lon > 52 && lon < 74 && lat > 25 && lat < 44;
+    var isGobi = lon > 92 && lon < 116 && lat > 38 && lat < 45;
+    var isOutback = lon > 116 && lon < 141 && lat > -32 && lat < -19;
+    var isSwUS = lon > -118 && lon < -102 && lat > 26 && lat < 36;
+    if (isSahara || isArabia || isCentralAsia || isGobi || isOutback || isSwUS) return BIOME_DESERT;
+
+    // Elevated mountains / rocky highlands
+    if (elev > 10.2) return BIOME_HIGHLAND;
+
+    // Lush emerald plains, Europe, Amazon, sub-Saharan Africa, India, SE Asia, East Asia, N. America
     return BIOME_PLAINS;
   }
 
@@ -274,7 +507,7 @@
   var NAME_CORE = ['العز', 'المجد', 'الشمس', 'الصقر', 'الزمرد', 'النسيم', 'الذهب', 'الرعد', 'الفجر', 'الياقوت', 'النخيل', 'السحاب', 'العقيق', 'النصر', 'المروة', 'الخليج', 'السندباد', 'الحرير', 'المرجان', 'البيارق', 'العنبر', 'الكرم', 'الجود', 'الرمح', 'الدُرّ', 'الأندلس', 'الطيب', 'الشهاب', 'البرد', 'القمر', 'الشموخ', 'المنار'];
 
   function makeCastleName(id, biome, type) {
-    if (id === 0) return 'ثغر العز';
+    if (id === 0) return 'قلب الجزيرة';
     if (type === 3) return 'عاصمة ' + NAME_CORE[id % NAME_CORE.length];
     var p = biome === BIOME_DESERT ? ['واحة', 'حصن', 'قلعة', 'بوابة'][id % 4]
       : biome === BIOME_SNOW ? ['ذروة', 'مرصد', 'قلعة', 'برج'][id % 4]
@@ -282,12 +515,10 @@
     return p + ' ' + NAME_CORE[(id * 7) % NAME_CORE.length] + (type === 2 ? ' الأعلى' : '');
   }
 
-  /* ---- Build Complete Exact 10,000-Castle Continent ---- */
+  /* ---- Build Complete Exact 10,000-Castle Real-World Map ---- */
   function generateContinent(seed) {
     var rand = mulberry32(seed || 20261229);
 
-    // 1. Collect EXACTLY 10,000 real playable sites strictly on land
-    //    with a hard spatial-hash minimum separation (zero touching/overlapping castles!).
     var candX = [];
     var candZ = [];
     var candY = [];
@@ -332,47 +563,56 @@
       sepGrid[k.i].push(id);
     }
 
-    var step = 17.4;
-    for (var gz = -HALF_D + 52; gz <= HALF_D - 52; gz += step) {
+    function isGoodLandSite(px, pz) {
+      var sd = sampleLandSignedDist(px, pz);
+      if (sd < 4.5) return -1;
+      if (queryMountainDistance(px, pz).margin < 7.5) return -1;
+      if (queryRiverDistance(px, pz).margin < 3.5) return -1;
+      var y = sampleContinentHeight(px, pz);
+      return y > 0.9 ? y : -1;
+    }
+
+    // Regular staggered land lattice for crisp balanced continental coverage
+    var step = 12.6;
+    for (var gz = -HALF_D + 30; gz <= HALF_D - 30; gz += step) {
       var rowOdd = Math.round(gz / step) % 2;
-      for (var gx = -HALF_W + 52; gx <= HALF_W - 52; gx += step) {
-        var jx = gx + (rowOdd ? step * 0.5 : 0) + (rand() - 0.5) * 4.2;
-        var jz = gz + (rand() - 0.5) * 4.2;
-        var y = sampleContinentHeight(jx, jz);
-        if (y > 1.15 && queryMountainDistance(jx, jz).margin >= 9.0 && canPlaceCastle(jx, jz, MIN_CASTLE_DIST)) {
+      for (var gx = -HALF_W + 30; gx <= HALF_W - 30; gx += step) {
+        var jx = gx + (rowOdd ? step * 0.5 : 0) + (rand() - 0.5) * 3.0;
+        var jz = gz + (rand() - 0.5) * 3.0;
+        var y = isGoodLandSite(jx, jz);
+        if (y > 0 && canPlaceCastle(jx, jz, MIN_CASTLE_DIST)) {
           registerCastle(jx, jz, y);
         }
       }
     }
 
-    // If slightly under 10,000, top up with strictly separated random land fills (zero overlap!)
+    // Top up to strictly 10,000 dry-land castles (never in oceans, seas, mountains, or rivers!)
     var guard = 0;
-    while (candX.length < TOTAL_CASTLES && guard < 350000) {
+    while (candX.length < TOTAL_CASTLES && guard < 450000) {
       guard++;
-      var rx = (rand() - 0.5) * WORLD_W * 0.94;
+      var rx = (rand() - 0.5) * WORLD_W * 0.96;
       var rz = (rand() - 0.5) * WORLD_D * 0.94;
-      var ry = sampleContinentHeight(rx, rz);
-      if (ry > 0.95 && queryMountainDistance(rx, rz).margin >= 9.0 && canPlaceCastle(rx, rz, MIN_CASTLE_DIST)) {
+      var ry = isGoodLandSite(rx, rz);
+      if (ry > 0 && canPlaceCastle(rx, rz, MIN_CASTLE_DIST)) {
         registerCastle(rx, rz, ry);
       }
     }
-    var fallbackD = MIN_CASTLE_DIST - 1.0;
-    while (candX.length < TOTAL_CASTLES && fallbackD >= 13.0) {
-      for (var f = 0; f < 40000 && candX.length < TOTAL_CASTLES; f++) {
-        var fx = (rand() - 0.5) * WORLD_W * 0.94;
+    var fallbackD = MIN_CASTLE_DIST - 0.9;
+    while (candX.length < TOTAL_CASTLES && fallbackD >= 8.2) {
+      for (var f = 0; f < 60000 && candX.length < TOTAL_CASTLES; f++) {
+        var fx = (rand() - 0.5) * WORLD_W * 0.96;
         var fz = (rand() - 0.5) * WORLD_D * 0.94;
-        var fy = sampleContinentHeight(fx, fz);
-        if (fy > 0.95 && queryMountainDistance(fx, fz).margin >= 8.5 && canPlaceCastle(fx, fz, fallbackD)) {
+        var fy = isGoodLandSite(fx, fz);
+        if (fy > 0 && canPlaceCastle(fx, fz, fallbackD)) {
           registerCastle(fx, fz, fy);
         }
       }
-      fallbackD -= 0.75;
+      fallbackD -= 0.7;
     }
 
-    // Deterministically thin down to EXACTLY 10,000 well-spread castles
+    // Deterministically pick EXACTLY 10,000 castles
     var indices = new Int32Array(candX.length);
     for (var i = 0; i < candX.length; i++) indices[i] = i;
-    // Fisher-Yates shuffle
     for (var s = indices.length - 1; s > 0; s--) {
       var j = Math.floor(rand() * (s + 1));
       var tmp = indices[s];
@@ -397,30 +637,27 @@
       cy[n] = candY[pick];
       biome[n] = sampleBiome(cx[n], cz[n], cy[n]);
       owner[n] = OWNER_NEUTRAL;
-      type[n] = 0; // outpost default
+      type[n] = 0;
       level[n] = 1;
     }
 
-    // Place Player Capital cleanly at the prime fertile South-West overlooking the Emerald Plains!
-    var playerCapIdx = 0;
-    var bestPlayerDist = 1e9;
-    var scX = WORLD_W / 1640;
-    var scZ = WORLD_D / 1380;
-    var targetSeats = [
-      { key: OWNER_PLAYER,  tx: -308 * scX, tz: 212 * scZ },
-      { key: OWNER_CRIMSON, tx: 347 * scX,  tz: -227 * scZ },
-      { key: OWNER_EMERALD, tx: -292 * scX, tz: -259 * scZ },
-      { key: OWNER_AMBER,   tx: 370 * scX,  tz: 204 * scZ },
-      { key: OWNER_PURPLE,  tx: 8 * scX,    tz: -384 * scZ },
-      { key: OWNER_IRON,    tx: -544 * scX, tz: 8 * scZ },
+    // Place 6 Kingdom Capitals across iconic REAL-WORLD regions!
+    var capSeatsLL = [
+      { key: OWNER_PLAYER,  lon: 46,   lat: 24.5 },  // Arabian Peninsula (قلب الجزيرة)
+      { key: OWNER_CRIMSON, lon: 10,   lat: 50.0 },  // Central Europe
+      { key: OWNER_EMERALD, lon: -96,  lat: 39.0 },  // North America
+      { key: OWNER_AMBER,   lon: -52,  lat: -15.0 }, // South America
+      { key: OWNER_PURPLE,  lon: 112,  lat: 33.0 },  // East Asia
+      { key: OWNER_IRON,    lon: 141,  lat: -27.0 }, // Australia
     ];
 
+    var playerCapIdx = 0;
     var capitalIndices = {};
-    targetSeats.forEach(function (seat) {
-      var bestId = -1;
-      var bestD = 1e9;
+    capSeatsLL.forEach(function (seat) {
+      var pt = ll(seat.lon, seat.lat);
+      var bestId = -1, bestD = 1e9;
       for (var k = 0; k < TOTAL_CASTLES; k++) {
-        var d = Math.hypot(cx[k] - seat.tx, cz[k] - seat.tz);
+        var d = Math.hypot(cx[k] - pt[0], cz[k] - pt[1]);
         if (d < bestD) { bestD = d; bestId = k; }
       }
       if (bestId !== -1) {
@@ -429,7 +666,7 @@
       }
     });
 
-    // Guarantee ID 0 is the Player's Capital for crystal-clear bookmarking
+    // Guarantee ID 0 is the Player's Capital!
     if (playerCapIdx !== 0) {
       var swapArr = function (arr) { var t = arr[0]; arr[0] = arr[playerCapIdx]; arr[playerCapIdx] = t; };
       swapArr(cx); swapArr(cz); swapArr(cy); swapArr(biome);
@@ -439,27 +676,25 @@
       capitalIndices[OWNER_PLAYER] = 0;
     }
 
-    // Start EVERY castle as neutral; distribute architectural tiers & balanced neutral garrisons!
+    // Start EVERY castle neutral; distribute architectural tiers cleanly
     for (var m = 0; m < TOTAL_CASTLES; m++) {
       owner[m] = OWNER_NEUTRAL;
-
-      // Distribute architectural tiers across the 10,000 castles!
       var rRoll = rand();
       if (rRoll > 0.945) {
-        type[m] = 2; // Fortress (~550 strongholds)
+        type[m] = 2;
         troops[m] = 14 + rand() * 10;
         level[m] = 1;
       } else if (rRoll > 0.72) {
-        type[m] = 1; // Town (~2250 towns)
+        type[m] = 1;
         troops[m] = 7 + rand() * 6;
       } else {
-        type[m] = 0; // Outpost/Watchtower (~7200)
+        type[m] = 0;
         troops[m] = 3 + rand() * 5;
       }
     }
 
-    // STRICTLY 1 starting castle per kingdom (1/10,000 player + 1 per AI kingdom = 6 owned, 9,994 neutral!)
-    targetSeats.forEach(function (seat) {
+    // STRICTLY 1 starting castle per kingdom (1/10,000 player + 1 per AI = 6 owned, 9,994 neutral!)
+    capSeatsLL.forEach(function (seat) {
       var cid = capitalIndices[seat.key];
       owner[cid] = seat.key;
       type[cid] = 3;
@@ -467,59 +702,44 @@
       troops[cid] = seat.key === OWNER_PLAYER ? 140 : 95;
     });
 
-    // Build Spatial Hash Grid
+    // Spatial Hash Grid
     var buckets = new Array(GRID_COLS * GRID_ROWS);
     for (var bi = 0; bi < buckets.length; bi++) buckets[bi] = [];
-
     function cellOf(px, pz) {
       var col = Math.max(0, Math.min(GRID_COLS - 1, Math.floor((px + HALF_W) / CELL_W)));
       var row = Math.max(0, Math.min(GRID_ROWS - 1, Math.floor((pz + HALF_D) / CELL_D)));
       return row * GRID_COLS + col;
     }
+    for (var p = 0; p < TOTAL_CASTLES; p++) buckets[cellOf(cx[p], cz[p])].push(p);
 
-    for (var p = 0; p < TOTAL_CASTLES; p++) {
-      buckets[cellOf(cx[p], cz[p])].push(p);
-    }
-
-    // Build Compact CSR Adjacency Graph (3–5 nearest neighbors within 22 units)
+    // Compact CSR Adjacency Graph (3–5 nearest neighbors)
     var maxDeg = 5;
     var tempNbr = [];
     var neighborOffsets = new Int32Array(TOTAL_CASTLES + 1);
     var totalEdges = 0;
-
     for (var id = 0; id < TOTAL_CASTLES; id++) {
       neighborOffsets[id] = totalEdges;
-      var ix = cx[id];
-      var iz = cz[id];
+      var ix = cx[id], iz = cz[id];
       var cc = Math.max(0, Math.min(GRID_COLS - 1, Math.floor((ix + HALF_W) / CELL_W)));
       var cr = Math.max(0, Math.min(GRID_ROWS - 1, Math.floor((iz + HALF_D) / CELL_D)));
-
       var cands = [];
       for (var dr = -1; dr <= 1; dr++) {
-        var nr = cr + dr;
-        if (nr < 0 || nr >= GRID_ROWS) continue;
+        var nr = cr + dr; if (nr < 0 || nr >= GRID_ROWS) continue;
         for (var dc = -1; dc <= 1; dc++) {
-          var nc = cc + dc;
-          if (nc < 0 || nc >= GRID_COLS) continue;
+          var nc = cc + dc; if (nc < 0 || nc >= GRID_COLS) continue;
           var list = buckets[nr * GRID_COLS + nc];
           for (var li = 0; li < list.length; li++) {
             var oid = list[li];
             if (oid === id) continue;
-            var dx = cx[oid] - ix;
-            var dz = cz[oid] - iz;
-            var d2 = dx * dx + dz * dz;
-            if (d2 < 96 * 96) {
-              cands.push({ id: oid, d2: d2 });
-            }
+            var d2 = (cx[oid] - ix) * (cx[oid] - ix) + (cz[oid] - iz) * (cz[oid] - iz);
+            if (d2 < 105 * 105) cands.push({ id: oid, d2: d2 });
           }
         }
       }
       cands.sort(function (a, b) { return a.d2 - b.d2; });
       var take = Math.min(maxDeg, cands.length);
       var rowList = [];
-      for (var ti = 0; ti < take; ti++) {
-        rowList.push(cands[ti].id);
-      }
+      for (var ti = 0; ti < take; ti++) rowList.push(cands[ti].id);
       tempNbr.push(rowList);
       totalEdges += take;
     }
@@ -529,12 +749,9 @@
     var ptr = 0;
     for (var ei = 0; ei < TOTAL_CASTLES; ei++) {
       var rl = tempNbr[ei];
-      for (var ri = 0; ri < rl.length; ri++) {
-        neighborIds[ptr++] = rl[ri];
-      }
+      for (var ri = 0; ri < rl.length; ri++) neighborIds[ptr++] = rl[ri];
     }
 
-    // Keep all neighbors neutral (strict 1-castle start!) and softly balanced for brisk early expansion
     var pCapNeighbors = neighborIds.subarray(neighborOffsets[0], neighborOffsets[1]);
     for (var pn = 0; pn < pCapNeighbors.length; pn++) {
       var nid = pCapNeighbors[pn];
@@ -545,15 +762,11 @@
       }
     }
 
-    // Define 6 grand strategic stone bridges linking the Central Crown Island across the Gulf + river crossings!
-    var bridges = [
-      { x1: -28 * scX,  z1: -56 * scZ,  x2: -28 * scX,  z2: -172 * scZ, label: 'جسر الشمال الملكي' },
-      { x1: -28 * scX,  z1: 41 * scZ,   x2: -28 * scX,  z2: 160 * scZ,  label: 'جسر الجنوب الذهبي' },
-      { x1: -88 * scX,  z1: -13 * scZ,  x2: -249 * scX, z2: -13 * scZ,  label: 'جسر الغرب العظيم' },
-      { x1: 35 * scX,   z1: -13 * scZ,  x2: 192 * scX,  z2: -13 * scZ,  label: 'جسر الشرق المنيع' },
-      { x1: -155 * scX, z1: -232 * scZ, x2: -92 * scX,  z2: -232 * scZ, label: 'جسر الوادي الأخضر' },
-      { x1: -114 * scX, z1: -364 * scZ, x2: -50 * scX,  z2: -364 * scZ, label: 'معبر القمم الثلجية' },
-    ];
+    var bridges = BRIDGES_LL.map(function (br) {
+      var pa = ll(br.a[0], br.a[1]);
+      var pb = ll(br.b[0], br.b[1]);
+      return { x1: pa[0], z1: pa[1], x2: pb[0], z2: pb[1], label: br.label };
+    });
 
     return {
       count: TOTAL_CASTLES,
@@ -578,11 +791,13 @@
       troops: troops,
       scouted: scouted,
       bridges: bridges,
+      rivers: WORLD_RIVERS,
       neighborOffsets: neighborOffsets,
       neighborIds: neighborIds,
       capitalIndices: capitalIndices,
       mountainRanges: MOUNTAIN_RANGES,
       queryMountainDistance: queryMountainDistance,
+      queryRiverDistance: queryRiverDistance,
       castleAvoidRadius: castleAvoidRadius,
       getHeight: sampleContinentHeight,
       getBiome: sampleBiome,
@@ -590,10 +805,10 @@
     };
   }
 
-  /* ---- Fast Obstacle-Avoiding Pathfinder (Connected Mountains + All Intermediate Castles) ---- */
+  /* ---- Fast Obstacle-Avoiding Pathfinder (Mountain Clusters + All Intermediate Castles) ---- */
   function buildPathfinder(continent) {
-    var NAV_COLS = 150;
-    var NAV_ROWS = 126;
+    var NAV_COLS = 180;
+    var NAV_ROWS = 108;
     var CW = WORLD_W / NAV_COLS;
     var CH = WORLD_D / NAV_ROWS;
     var TOTAL_CELLS = NAV_COLS * NAV_ROWS;
@@ -606,13 +821,12 @@
         var wx = (c + 0.5) * CW - HALF_W;
         var idx = r * NAV_COLS + c;
         var mq = queryMountainDistance(wx, wz);
-        if (mq.margin < 7.5) {
+        if (mq.margin < 5.5) {
           blocked[idx] = 1;
           cellCost[idx] = 9999;
         } else {
-          var h = sampleContinentHeight(wx, wz);
-          // Gently prefer land over deep water, staying natural
-          cellCost[idx] = h < 0.2 ? 1.38 : 1.0;
+          var sd = sampleLandSignedDist(wx, wz);
+          cellCost[idx] = sd < 0 ? 1.85 : 1.0;
         }
       }
     }
@@ -632,7 +846,6 @@
       return true;
     }
 
-    // Binary min-heap for sub-4ms A* across the entire 150x126 continent
     function runAStar(sc, sr, ec, er) {
       var startIdx = sr * NAV_COLS + sc;
       var goalIdx = er * NAV_COLS + ec;
@@ -682,7 +895,7 @@
         [1, 1, 1.4142], [-1, 1, 1.4142], [1, -1, 1.4142], [-1, -1, 1.4142],
       ];
       var guard = 0;
-      while (heapIdx.length && guard++ < 22000) {
+      while (heapIdx.length && guard++ < 26000) {
         var cur = hPop();
         if (closed[cur]) continue;
         if (cur === goalIdx) {
@@ -705,7 +918,6 @@
           var nIdx = nr * NAV_COLS + nc;
           if (closed[nIdx]) continue;
           if (nIdx !== goalIdx && blocked[nIdx]) continue;
-          // Prevent diagonal corner-cutting across mountain cell edges
           if (dirs[d][0] !== 0 && dirs[d][1] !== 0) {
             if (blocked[cr * NAV_COLS + nc] || blocked[nr * NAV_COLS + cc]) continue;
           }
@@ -741,7 +953,6 @@
     }
 
     function avoidCastlesOnPolyline(pts, fromId, toId) {
-      // Step 1: Multi-pass tangent detour arcs around ALL castles intersecting any segment
       var work = pts;
       for (var dp = 0; dp < 2; dp++) {
         var expanded = [work[0]];
@@ -754,8 +965,8 @@
           var segLen = Math.sqrt(ab2);
           if (segLen < 0.5) { expanded.push(work[i + 1]); continue; }
 
-          var minX = Math.min(ax, bx) - 10, maxX = Math.max(ax, bx) + 10;
-          var minZ = Math.min(az, bz) - 10, maxZ = Math.max(az, bz) + 10;
+          var minX = Math.min(ax, bx) - 9, maxX = Math.max(ax, bx) + 9;
+          var minZ = Math.min(az, bz) - 9, maxZ = Math.max(az, bz) + 9;
           var c0 = Math.max(0, Math.floor((minX + HALF_W) / CELL_W));
           var c1 = Math.min(continent.gridCols - 1, Math.floor((maxX + HALF_W) / CELL_W));
           var r0 = Math.max(0, Math.floor((minZ + HALF_D) / CELL_D));
@@ -775,7 +986,7 @@
                 if (t < 0.0 || t > 1.0) continue;
                 var px = ax + abx * t, pz = az + abz * t;
                 var d = Math.hypot(cx - px, cz - pz);
-                var rad = castleAvoidRadius(continent.type[id]) + 1.25;
+                var rad = castleAvoidRadius(continent.type[id]) + 1.1;
                 if (d < rad) {
                   var sideDot = (px - cx) * nx + (pz - cz) * nz;
                   hits.push({ id: id, t: t, cx: cx, cz: cz, rad: rad, sideDot: sideDot });
@@ -787,16 +998,15 @@
           if (hits.length) anyHit = true;
           for (var hi = 0; hi < hits.length; hi++) {
             var h = hits[hi];
-            var pushD = h.rad + 1.35;
+            var pushD = h.rad + 1.25;
             var w1x = h.cx + nx * pushD, w1z = h.cz + nz * pushD;
             var w2x = h.cx - nx * pushD, w2z = h.cz - nz * pushD;
             var m1 = queryMountainDistance(w1x, w1z).margin;
             var m2 = queryMountainDistance(w2x, w2z).margin;
             var sign = 1;
-            if (m1 < 2.5 && m2 >= 2.5) sign = -1;
-            else if (m2 < 2.5 && m1 >= 2.5) sign = 1;
+            if (m1 < 2.2 && m2 >= 2.2) sign = -1;
+            else if (m2 < 2.2 && m1 >= 2.2) sign = 1;
             else if (h.sideDot < 0) sign = -1;
-            else sign = 1;
             var sx = nx * sign, sz = nz * sign;
             var entryX = h.cx + sx * (pushD * 0.85) - tx * (pushD * 0.72);
             var entryZ = h.cz + sz * (pushD * 0.85) - tz * (pushD * 0.72);
@@ -814,14 +1024,12 @@
         if (!anyHit) break;
       }
 
-      // Step 2: Densify (<= 2.2u segments) & run exact iterative repulsion off EVERY castle & mountain edge
-      var cur = densifyPolyline(work, 2.2);
-      var minMountainClear = 2.6;
+      var cur = densifyPolyline(work, 2.4);
+      var minMountainClear = 2.4;
       for (var pass = 0; pass < 8; pass++) {
         var moved = false;
         for (var vi = 1; vi < cur.length - 1; vi++) {
           var px2 = cur[vi][0], pz2 = cur[vi][1];
-          // Push outside every non-endpoint castle circle
           var cc2 = Math.max(0, Math.min(continent.gridCols - 1, Math.floor((px2 + HALF_W) / CELL_W)));
           var cr2 = Math.max(0, Math.min(continent.gridRows - 1, Math.floor((pz2 + HALF_D) / CELL_D)));
           for (var dr2 = -1; dr2 <= 1; dr2++) {
@@ -832,19 +1040,18 @@
               for (var bi2 = 0; bi2 < bl.length; bi2++) {
                 var bid = bl[bi2];
                 if (bid === fromId || bid === toId) continue;
-                var minR = castleAvoidRadius(continent.type[bid]) + 0.55;
+                var minR = castleAvoidRadius(continent.type[bid]) + 0.5;
                 var dx2 = px2 - continent.x[bid], dz2 = pz2 - continent.z[bid];
                 var d2 = Math.hypot(dx2, dz2);
                 if (d2 < minR) {
                   var ux = d2 > 0.01 ? dx2 / d2 : 1, uz = d2 > 0.01 ? dz2 / d2 : 0;
-                  px2 = continent.x[bid] + ux * (minR + 0.15);
-                  pz2 = continent.z[bid] + uz * (minR + 0.15);
+                  px2 = continent.x[bid] + ux * (minR + 0.12);
+                  pz2 = continent.z[bid] + uz * (minR + 0.12);
                   moved = true;
                 }
               }
             }
           }
-          // Push outside every mountain range if repulsion nudged too close
           var mq = queryMountainDistance(px2, pz2);
           if (mq.margin < minMountainClear && mq.range) {
             var eps = 1.0;
@@ -852,7 +1059,7 @@
             var gz = queryMountainDistance(px2, pz2 + eps).margin - queryMountainDistance(px2, pz2 - eps).margin;
             var gl = Math.hypot(gx, gz);
             if (gl > 1e-4) {
-              var push = (minMountainClear - mq.margin) + 0.4;
+              var push = (minMountainClear - mq.margin) + 0.35;
               px2 += (gx / gl) * push;
               pz2 += (gz / gl) * push;
               moved = true;
@@ -861,12 +1068,11 @@
           cur[vi][0] = px2;
           cur[vi][1] = pz2;
         }
-        // Gentle Laplacian smoothing (never pulling into castles or mountains)
         if (pass < 2) {
           for (var si = 1; si < cur.length - 1; si++) {
             var sx = (cur[si - 1][0] + cur[si][0] * 2 + cur[si + 1][0]) * 0.25;
             var sz = (cur[si - 1][1] + cur[si][1] * 2 + cur[si + 1][1]) * 0.25;
-            if (queryMountainDistance(sx, sz).margin >= minMountainClear && isPointClearOfCastles(sx, sz, fromId, toId, 0.35)) {
+            if (queryMountainDistance(sx, sz).margin >= minMountainClear && isPointClearOfCastles(sx, sz, fromId, toId, 0.3)) {
               cur[si][0] = sx;
               cur[si][1] = sz;
             }
@@ -875,16 +1081,13 @@
         if (!moved) break;
       }
 
-      // Step 3: Simplify collinear flat points so route ribbon geometry stays super lightweight on mobile!
       var out = [cur[0]];
       for (var qi = 1; qi < cur.length - 1; qi++) {
         var p0 = out[out.length - 1], p1 = cur[qi], p2 = cur[qi + 1];
         var segA = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
         var distFromLine = distPointToSeg(p1[0], p1[1], p0[0], p0[1], p2[0], p2[1]);
         var midClear = isPointClearOfCastles((p0[0] + p2[0]) * 0.5, (p0[1] + p2[1]) * 0.5, fromId, toId, 0.2);
-        if (distFromLine > 0.14 || segA > 20 || !midClear) {
-          out.push(p1);
-        }
+        if (distFromLine > 0.16 || segA > 22 || !midClear) out.push(p1);
       }
       out.push(cur[cur.length - 1]);
       return out;
@@ -925,7 +1128,7 @@
       var ex = continent.x[toId], ez = continent.z[toId];
       var basePts;
 
-      if (isSegClearMountains(sx, sz, ex, ez, 5.5)) {
+      if (isSegClearMountains(sx, sz, ex, ez, 4.5)) {
         basePts = [[sx, sz], [ex, ez]];
       } else {
         var raw = runAStar(toCol(sx), toRow(sz), toCol(ex), toRow(ez));
@@ -934,13 +1137,12 @@
           for (var i = 0; i < raw.length; i++) full.push(raw[i]);
         }
         full.push([ex, ez]);
-        // String-pulling: keep shortest smooth taut polyline strictly outside mountains!
         var pulled = [full[0]];
         var anchor = 0;
         while (anchor < full.length - 1) {
           var farthest = anchor + 1;
           for (var j = full.length - 1; j > anchor + 1; j--) {
-            if (isSegClearMountains(full[anchor][0], full[anchor][1], full[j][0], full[j][1], 5.5)) {
+            if (isSegClearMountains(full[anchor][0], full[anchor][1], full[j][0], full[j][1], 4.5)) {
               farthest = j;
               break;
             }
@@ -951,11 +1153,9 @@
         basePts = pulled;
       }
 
-      // Dodge every single intermediate castle cleanly along every segment!
       var dodged = avoidCastlesOnPolyline(basePts, fromId, toId);
       var lenInfo = buildLengthTable(dodged);
       var res = { pts: dodged, cumLen: lenInfo.cum, totalLen: Math.max(1, lenInfo.total) };
-
       if (cache.size >= 250) {
         var firstKey = cache.keys().next().value;
         cache.delete(firstKey);
@@ -965,9 +1165,7 @@
     }
 
     function samplePath(pathObj, progress) {
-      var pts = pathObj.pts;
-      var cum = pathObj.cumLen;
-      var total = pathObj.totalLen;
+      var pts = pathObj.pts, cum = pathObj.cumLen, total = pathObj.totalLen;
       var target = Math.max(0, Math.min(1, progress)) * total;
       if (pts.length < 2) return { x: pts[0][0], z: pts[0][1], dx: 0, dz: 1 };
       var lo = 0, hi = pts.length - 1;
@@ -977,16 +1175,17 @@
       }
       var segLen = Math.max(1e-5, cum[hi] - cum[lo]);
       var u = (target - cum[lo]) / segLen;
-      var ax = pts[lo][0], az = pts[lo][1];
-      var bx = pts[hi][0], bz = pts[hi][1];
-      return { x: ax + (bx - ax) * u, z: az + (bz - az) * u, dx: bx - ax, dz: bz - az };
+      return {
+        x: pts[lo][0] + (pts[hi][0] - pts[lo][0]) * u,
+        z: pts[lo][1] + (pts[hi][1] - pts[lo][1]) * u,
+        dx: pts[hi][0] - pts[lo][0],
+        dz: pts[hi][1] - pts[lo][1],
+      };
     }
 
     function auditPathClearance(pathObj, fromId, toId) {
       var dense = densifyPolyline(pathObj.pts, 2.0);
-      var minMtnMargin = 1e9;
-      var minCastleMargin = 1e9;
-      var worstCastleId = -1;
+      var minMtnMargin = 1e9, minCastleMargin = 1e9, worstCastleId = -1;
       var mtnHits = 0, castleHits = 0;
       var srcX = continent.x[fromId], srcZ = continent.z[fromId];
       var tgtX = continent.x[toId], tgtZ = continent.z[toId];
@@ -995,7 +1194,6 @@
         var mq = queryMountainDistance(px, pz);
         if (mq.margin < minMtnMargin) minMtnMargin = mq.margin;
         if (mq.margin < 0) mtnHits++;
-        // Check clearance against every non-endpoint castle near this point
         var cc = Math.max(0, Math.min(continent.gridCols - 1, Math.floor((px + HALF_W) / CELL_W)));
         var cr = Math.max(0, Math.min(continent.gridRows - 1, Math.floor((pz + HALF_D) / CELL_D)));
         for (var dr = -1; dr <= 1; dr++) {
@@ -1006,7 +1204,6 @@
             for (var li = 0; li < list.length; li++) {
               var id = list[li];
               if (id === fromId || id === toId) continue;
-              // Ignore tiny departure/arrival endpoint circles
               if (Math.hypot(px - srcX, pz - srcZ) < 1.2 || Math.hypot(px - tgtX, pz - tgtZ) < 1.2) continue;
               var d = Math.hypot(px - continent.x[id], pz - continent.z[id]);
               var m = d - castleAvoidRadius(continent.type[id]);
@@ -1028,108 +1225,121 @@
       };
     }
 
-    return {
-      findPath: findPath,
-      samplePath: samplePath,
-      auditPathClearance: auditPathClearance,
-      clearCache: function () { cache.clear(); },
-    };
+    return { findPath: findPath, samplePath: samplePath, auditPathClearance: auditPathClearance, clearCache: function () { cache.clear(); } };
   }
 
-  /* ---- Baked High-Contrast Biome + Hillshade + Live Territory Border Map ---- */
+  /* ---- Baked High-Contrast Real-World Atlas Texture (Continents, Seas, Winding Rivers & Peaks) ---- */
   function createContinentAlbedoTexture(continent, factionColors) {
-    var res = 768;
+    var resW = 1024;
+    var resH = 614;
     var canvas = document.createElement('canvas');
-    canvas.width = res;
-    canvas.height = res;
+    canvas.width = resW;
+    canvas.height = resH;
     var ctx = canvas.getContext('2d');
-    var img = ctx.createImageData(res, res);
+    var img = ctx.createImageData(resW, resH);
     var data = img.data;
 
-    // Precompute pixel heights for razor-sharp baked hillshade relief!
-    var hGrid = new Float32Array(res * res);
-    for (var py = 0; py < res; py++) {
-      var wz = ((py / (res - 1)) - 0.5) * WORLD_D;
-      for (var px = 0; px < res; px++) {
-        var wx = ((px / (res - 1)) - 0.5) * WORLD_W;
-        hGrid[py * res + px] = sampleContinentHeight(wx, wz);
+    var hGrid = new Float32Array(resW * resH);
+    for (var py = 0; py < resH; py++) {
+      var wz = ((py / (resH - 1)) - 0.5) * WORLD_D;
+      for (var px = 0; px < resW; px++) {
+        var wx = ((px / (resW - 1)) - 0.5) * WORLD_W;
+        hGrid[py * resW + px] = sampleContinentHeight(wx, wz);
       }
     }
 
-    // Light direction from South-West golden hour
     var lx = 0.62, ly = 0.68, lz = 0.38;
 
-    for (var y = 0; y < res; y++) {
-      var wz = ((y / (res - 1)) - 0.5) * WORLD_D;
-      for (var x = 0; x < res; x++) {
-        var wx = ((x / (res - 1)) - 0.5) * WORLD_W;
-        var idx = y * res + x;
+    for (var y = 0; y < resH; y++) {
+      var wz = ((y / (resH - 1)) - 0.5) * WORLD_D;
+      for (var x = 0; x < resW; x++) {
+        var wx = ((x / (resW - 1)) - 0.5) * WORLD_W;
+        var idx = y * resW + x;
         var h = hGrid[idx];
 
-        var hl = hGrid[y * res + Math.max(0, x - 1)];
-        var hr = hGrid[y * res + Math.min(res - 1, x + 1)];
-        var hd = hGrid[Math.max(0, y - 1) * res + x];
-        var hu = hGrid[Math.min(res - 1, y + 1) * res + x];
+        var hl = hGrid[y * resW + Math.max(0, x - 1)];
+        var hr = hGrid[y * resW + Math.min(resW - 1, x + 1)];
+        var hd = hGrid[Math.max(0, y - 1) * resW + x];
+        var hu = hGrid[Math.min(resH - 1, y + 1) * resW + x];
 
         var dx = (hl - hr) * 0.42;
         var dz = (hd - hu) * 0.42;
         var invLen = 1.0 / Math.sqrt(dx * dx + 1.0 + dz * dz);
         var nx = dx * invLen, ny = invLen, nz = dz * invLen;
-        var shade = Math.max(0.45, Math.min(1.26, nx * lx + ny * ly + nz * lz));
-        var grain = (noise2(wx * 0.06, wz * 0.06) - 0.5) * 18 + (noise2(wx * 0.16, wz * 0.16) - 0.5) * 12;
+        var shade = Math.max(0.5, Math.min(1.24, nx * lx + ny * ly + nz * lz));
+        var grain = (noise2(wx * 0.055, wz * 0.055) - 0.5) * 16 + (noise2(wx * 0.14, wz * 0.14) - 0.5) * 10;
 
-        var r = 10, g = 55, b = 82;
+        var r = 8, g = 46, b = 78;
         if (h < -0.5) {
           var shallow = smoothstep(-7.5, -0.5, h);
-          r = 7 + shallow * 28;
-          g = 44 + shallow * 108;
-          b = 76 + shallow * 92;
-        } else if (h < 1.1) {
-          // Crisp golden wet-to-dry sandy coastline!
-          var sd = smoothstep(-0.5, 1.1, h);
-          r = 152 + sd * 58;
-          g = 140 + sd * 46;
-          b = 96 + sd * 32;
+          r = 6 + shallow * 28;
+          g = 42 + shallow * 112;
+          b = 76 + shallow * 98;
+        } else if (h < 1.05) {
+          var sd = smoothstep(-0.5, 1.05, h);
+          r = 160 + sd * 52;
+          g = 148 + sd * 42;
+          b = 102 + sd * 28;
         } else {
-          var bm = sampleBiome(wx, wz, h);
+          var lonP = (wx / (HALF_W * 0.96)) * 180.0;
+          var latP = 16.0 - (wz / (HALF_D * 0.94)) * 70.0;
+          var nW = (fbm(wx * 0.0042 + 7.2, wz * 0.0042 - 3.9, 3) - 0.5) * 14.0;
+          var nS = (fbm(wx * 0.006 - 2.1, wz * 0.006 + 4.4, 2) - 0.5) * 9.0;
+          var rMask = function (lon, lat, lo0, lo1, la0, la1, feather) {
+            var mx = smoothstep(lo0 - feather, lo0 + feather, lon) * (1 - smoothstep(lo1 - feather, lo1 + feather, lon));
+            var my = smoothstep(la0 - feather, la0 + feather, lat) * (1 - smoothstep(la1 - feather, la1 + feather, lat));
+            return mx * my;
+          };
+          var desertW = Math.max(
+            rMask(lonP + nW * 0.5, latP + nS * 0.6, -18, 37, 15.5, 33.5, 7.0),
+            rMask(lonP + nW * 0.4, latP + nS * 0.5, 33, 60, 12.5, 32.5, 6.5),
+            rMask(lonP + nW * 0.4, latP + nS * 0.5, 50, 74, 25, 44, 6.5),
+            rMask(lonP + nW * 0.4, latP + nS * 0.5, 92, 116, 38, 45, 5.5),
+            rMask(lonP + nW * 0.4, latP + nS * 0.5, 116, 141, -32, -19, 6.0),
+            rMask(lonP + nW * 0.4, latP + nS * 0.5, -118, -102, 26, 36, 5.0)
+          );
+          var snowW = Math.max(
+            smoothstep(57.0, 66.5, latP + nW * 0.7),
+            rMask(lonP, latP, -66, -18, 58, 85, 5.5),
+            smoothstep(14.5, 19.5, h),
+            rMask(lonP, latP, 75, 102, 28, 38, 4.5) * smoothstep(7.5, 11.5, h)
+          );
+          var highW = smoothstep(8.8, 12.8, h) * (1 - desertW * 0.6) * (1 - snowW);
           var slope = 1.0 - ny;
-          if (bm === BIOME_DESERT) {
-            var dune = noise2(wx * 0.022 + 3.0, wz * 0.036);
-            r = 176 + dune * 28 + grain * 0.6;
-            g = 130 + dune * 22 + grain * 0.45;
-            b = 68 + dune * 12 + grain * 0.3;
-          } else if (bm === BIOME_SNOW) {
-            var sn = smoothstep(0.07, 0.28, slope);
-            r = 220 * (1 - sn) + 90 * sn;
-            g = 228 * (1 - sn) + 100 * sn;
-            b = 238 * (1 - sn) + 116 * sn;
-          } else if (bm === BIOME_HIGHLAND) {
+          var meadow = noise2(wx * 0.02 + 4.1, wz * 0.02 - 1.9);
+          var soil = smoothstep(0.56, 0.86, noise2(wx * 0.042 - 2.3, wz * 0.042 + 6.1));
+          r = 42 + meadow * 30 + soil * 36 + grain * 0.42;
+          g = 104 + meadow * 34 + soil * 14 + grain * 0.5;
+          b = 38 + meadow * 14 + soil * 6 + grain * 0.28;
+          if (highW > 0.01) {
             var moss = noise2(wx * 0.03, wz * 0.03);
-            r = 66 + moss * 26 + grain * 0.55;
-            g = 88 + moss * 28 + grain * 0.6;
-            b = 48 + moss * 14 + grain * 0.35;
-          } else {
-            // Rich sunlit meadow & olive soil variation (never flat pastel green!)
-            var meadow = noise2(wx * 0.022 + 4.1, wz * 0.022 - 1.9);
-            var soil = smoothstep(0.55, 0.85, noise2(wx * 0.045 - 2.3, wz * 0.045 + 6.1));
-            r = 36 + meadow * 32 + soil * 42 + grain * 0.45;
-            g = 88 + meadow * 34 + soil * 14 + grain * 0.55;
-            b = 30 + meadow * 14 + soil * 6 + grain * 0.3;
+            r = r * (1 - highW) + (72 + moss * 26 + grain * 0.5) * highW;
+            g = g * (1 - highW) + (94 + moss * 28 + grain * 0.55) * highW;
+            b = b * (1 - highW) + (54 + moss * 14 + grain * 0.32) * highW;
           }
-
-          // Dramatic dark rock cliffs on steep slopes!
-          if (slope > 0.14 && bm !== BIOME_SNOW) {
+          if (desertW > 0.01) {
+            var dune = noise2(wx * 0.02 + 3.0, wz * 0.032);
+            r = r * (1 - desertW) + (192 + dune * 26 + grain * 0.55) * desertW;
+            g = g * (1 - desertW) + (148 + dune * 22 + grain * 0.42) * desertW;
+            b = b * (1 - desertW) + (84 + dune * 12 + grain * 0.3) * desertW;
+          }
+          if (snowW > 0.01) {
+            var sn = smoothstep(0.08, 0.3, slope);
+            r = r * (1 - snowW) + (228 * (1 - sn) + 98 * sn) * snowW;
+            g = g * (1 - snowW) + (236 * (1 - sn) + 108 * sn) * snowW;
+            b = b * (1 - snowW) + (246 * (1 - sn) + 124 * sn) * snowW;
+          }
+          if (slope > 0.14 && snowW < 0.5) {
             var rk = smoothstep(0.14, 0.34, slope);
-            r = r * (1 - rk) + 92 * rk;
-            g = g * (1 - rk) + 86 * rk;
-            b = b * (1 - rk) + 78 * rk;
+            r = r * (1 - rk) + 98 * rk;
+            g = g * (1 - rk) + 90 * rk;
+            b = b * (1 - rk) + 80 * rk;
           }
-          // Soft shoreline transition near coast
-          if (h < 2.2) {
-            var cMix = 1.0 - smoothstep(1.1, 2.2, h);
-            r = r * (1 - cMix * 0.45) + 178 * (cMix * 0.45);
-            g = g * (1 - cMix * 0.45) + 162 * (cMix * 0.45);
-            b = b * (1 - cMix * 0.45) + 108 * (cMix * 0.45);
+          if (h < 2.0) {
+            var cMix = 1.0 - smoothstep(1.05, 2.0, h);
+            r = r * (1 - cMix * 0.4) + 184 * (cMix * 0.4);
+            g = g * (1 - cMix * 0.4) + 168 * (cMix * 0.4);
+            b = b * (1 - cMix * 0.4) + 114 * (cMix * 0.4);
           }
         }
 
@@ -1142,43 +1352,70 @@
     }
     ctx.putImageData(img, 0, 0);
 
-    // Crisp illustrated connected mountain range crests so chains pop on world map & minimap!
+    // Paint natural winding blue real-world rivers blending gently into terrain banks!
+    var mpx = function (wx) { return ((wx + HALF_W) / WORLD_W) * resW; };
+    var mpy = function (wz) { return ((wz + HALF_D) / WORLD_D) * resH; };
     ctx.save();
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    MOUNTAIN_RANGES.forEach(function (rg) {
-      var mpx = function (wx) { return ((wx + HALF_W) / WORLD_W) * res; };
-      var mpy = function (wz) { return ((wz + HALF_D) / WORLD_D) * res; };
+    WORLD_RIVERS.forEach(function (rv) {
+      var pxW = Math.max(1.8, (rv.w / WORLD_W) * resW);
+      // Soft fertile green/sand riverbank blend
       ctx.beginPath();
-      rg.pts.forEach(function (pt, idx) {
+      rv.pts.forEach(function (pt, idx) {
         if (idx === 0) ctx.moveTo(mpx(pt[0]), mpy(pt[1]));
         else ctx.lineTo(mpx(pt[0]), mpy(pt[1]));
       });
-      // Dark rocky base shadow
-      ctx.strokeStyle = rg.biome === 'desert' ? 'rgba(110, 66, 26, 0.72)' : 'rgba(42, 48, 56, 0.78)';
-      ctx.lineWidth = Math.max(6, (rg.halfWidth * 1.65 / WORLD_W) * res);
+      ctx.strokeStyle = 'rgba(46, 128, 92, 0.48)';
+      ctx.lineWidth = pxW * 2.15;
       ctx.stroke();
-      // Mid stone ridge shoulder
-      ctx.strokeStyle = rg.biome === 'desert' ? 'rgba(176, 120, 64, 0.85)' : 'rgba(96, 102, 112, 0.88)';
-      ctx.lineWidth = Math.max(3.5, (rg.halfWidth * 0.92 / WORLD_W) * res);
+
+      // Shallow turquoise edge
+      ctx.strokeStyle = 'rgba(30, 152, 186, 0.85)';
+      ctx.lineWidth = pxW * 1.25;
       ctx.stroke();
-      // Crisp highlight crest (snowy white or sun-lit sandstone)
-      ctx.strokeStyle = rg.biome === 'desert' ? 'rgba(226, 186, 130, 0.92)' : 'rgba(238, 245, 252, 0.95)';
-      ctx.lineWidth = Math.max(1.8, (rg.halfWidth * 0.36 / WORLD_W) * res);
+
+      // Deep cerulean flowing channel core
+      ctx.strokeStyle = 'rgba(20, 112, 178, 0.96)';
+      ctx.lineWidth = Math.max(1.2, pxW * 0.72);
       ctx.stroke();
+    });
+
+    // Subtle shaded circular massif footprints for the 20 natural mountain clusters on map & minimap!
+    MOUNTAIN_RANGES.forEach(function (rg) {
+      rg.lobes.forEach(function (lb) {
+        var cx = mpx(lb.x), cy = mpy(lb.z);
+        var rad = Math.max(2.6, (lb.r / WORLD_W) * resW * 1.15);
+        var g = ctx.createRadialGradient(cx - rad * 0.22, cy - rad * 0.22, rad * 0.08, cx, cy, rad);
+        if (rg.biome === 'snow') {
+          g.addColorStop(0, 'rgba(245, 250, 255, 0.96)');
+          g.addColorStop(0.5, 'rgba(130, 144, 162, 0.84)');
+          g.addColorStop(1, 'rgba(66, 78, 94, 0)');
+        } else if (rg.biome === 'desert') {
+          g.addColorStop(0, 'rgba(222, 180, 122, 0.92)');
+          g.addColorStop(0.55, 'rgba(164, 108, 56, 0.82)');
+          g.addColorStop(1, 'rgba(112, 68, 30, 0)');
+        } else {
+          g.addColorStop(0, 'rgba(176, 172, 164, 0.92)');
+          g.addColorStop(0.55, 'rgba(98, 94, 86, 0.84)');
+          g.addColorStop(1, 'rgba(54, 52, 46, 0)');
+        }
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.arc(cx, cy, rad, 0, Math.PI * 2);
+        ctx.fill();
+      });
     });
     ctx.restore();
 
-    // Keep clean baked base copy so live territory tinting can repaint effortlessly!
     var baseCopy = document.createElement('canvas');
-    baseCopy.width = res;
-    baseCopy.height = res;
+    baseCopy.width = resW;
+    baseCopy.height = resH;
     baseCopy.getContext('2d').drawImage(canvas, 0, 0);
 
-    // Overlay canvas for live faction territory washes!
     var overlay = document.createElement('canvas');
-    overlay.width = res;
-    overlay.height = res;
+    overlay.width = resW;
+    overlay.height = resH;
     var octx = overlay.getContext('2d');
 
     var tex = new THREE.CanvasTexture(canvas);
@@ -1186,22 +1423,21 @@
     tex.anisotropy = 4;
     tex.needsUpdate = true;
 
-    // Paint initial territories across all 10,000 castles onto the continent map
     function paintAllTerritories() {
-      octx.clearRect(0, 0, res, res);
+      octx.clearRect(0, 0, resW, resH);
       for (var i = 0; i < continent.count; i++) {
         var o = continent.owner[i];
         if (o === OWNER_NEUTRAL) continue;
-        var px = ((continent.x[i] + HALF_W) / WORLD_W) * res;
-        var py = ((continent.z[i] + HALF_D) / WORLD_D) * res;
+        var px = mpx(continent.x[i]);
+        var py = mpy(continent.z[i]);
         octx.fillStyle = factionColors[o];
         octx.beginPath();
-        octx.arc(px, py, continent.type[i] === 3 ? 6.8 : 4.1, 0, Math.PI * 2);
+        octx.arc(px, py, continent.type[i] === 3 ? 7.5 : 4.2, 0, Math.PI * 2);
         octx.fill();
       }
       ctx.globalAlpha = 1.0;
       ctx.drawImage(baseCopy, 0, 0);
-      ctx.globalAlpha = 0.42;
+      ctx.globalAlpha = 0.44;
       ctx.drawImage(overlay, 0, 0);
       ctx.globalAlpha = 1.0;
       tex.needsUpdate = true;
@@ -1209,11 +1445,10 @@
 
     function paintCastleChange(id) {
       var o = continent.owner[id];
-      var px = ((continent.x[id] + HALF_W) / WORLD_W) * res;
-      var py = ((continent.z[id] + HALF_D) / WORLD_D) * res;
-      if (o === OWNER_NEUTRAL) {
-        octx.clearRect(px - 4, py - 4, 8, 8);
-      } else {
+      var px = mpx(continent.x[id]);
+      var py = mpy(continent.z[id]);
+      if (o === OWNER_NEUTRAL) octx.clearRect(px - 4, py - 4, 8, 8);
+      else {
         octx.fillStyle = factionColors[o];
         octx.beginPath();
         octx.arc(px, py, 4.2, 0, Math.PI * 2);
@@ -1224,7 +1459,7 @@
     function flushOverlay() {
       ctx.globalAlpha = 1.0;
       ctx.drawImage(baseCopy, 0, 0);
-      ctx.globalAlpha = 0.42;
+      ctx.globalAlpha = 0.44;
       ctx.drawImage(overlay, 0, 0);
       ctx.globalAlpha = 1.0;
       tex.needsUpdate = true;

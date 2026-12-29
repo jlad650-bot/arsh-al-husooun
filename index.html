@@ -80,7 +80,7 @@
       <button id="btn-close-minimap" class="mm-close-btn" type="button" aria-label="إغلاق الخريطة">✕</button>
     </div>
     <div id="minimap-wrap" title="اضغط أو اسحب للانتقال لأي مكان في القارة">
-      <canvas id="minimap-canvas" width="240" height="202"></canvas>
+      <canvas id="minimap-canvas" width="260" height="156"></canvas>
     </div>
     <div class="jump-stack">
       <button id="btn-jump-capital" class="jump-btn" title="العودة للعاصمة">👑 العاصمة</button>
@@ -128,7 +128,7 @@
     <div class="city-info">
       <span id="city-name">ثغر العز</span>
       <span id="city-type">عاصمة ملكية • م 1 من 200</span>
-      <span id="city-rates">🪙 <bdi dir="ltr">2</bdi>/ث • ⚔️ <bdi dir="ltr">+1</bdi>/ث</span>
+      <span id="city-rates">🪙 <bdi dir="ltr">2</bdi>/ث • ⚔️ <bdi dir="ltr">+1</bdi>/د</span>
     </div>
     <div class="city-card-btns">
       <button id="btn-city-info" class="city-mini-btn">المظهر</button>
@@ -275,17 +275,12 @@
     </div>
   </div>
 
-  <!-- Kingdom Hub Modal (Skill Tree + Advisors + Temple Boosts) -->
+  <!-- Kingdom Skill Tree Modal -->
   <div id="kingdom-overlay" class="modal-overlay hidden">
     <div class="modal-card wide-card">
       <div class="modal-header">
-        <h3>تطوير المملكة</h3>
+        <h3>🌳 شجرة المهارات</h3>
         <button id="close-kingdom" class="modal-close" aria-label="إغلاق">✕</button>
-      </div>
-      <div class="tab-bar">
-        <button class="k-tab active" data-tab="skills">🌳 المهارات</button>
-        <button class="k-tab" data-tab="advisors">👑 المستشارون</button>
-        <button class="k-tab" data-tab="boosts">✨ المعبد</button>
       </div>
       <div id="kingdom-content" class="kingdom-content"></div>
     </div>
@@ -304,7 +299,7 @@
         <div class="stat-box"><strong id="ci-troops">0</strong><span>الحامية</span></div>
         <div class="stat-box"><strong id="ci-coords">0 ; 0</strong><span>الإحداثيات</span></div>
         <div class="stat-box gold-box"><strong id="ci-gold-rate"><bdi dir="ltr">2</bdi> / ث</strong><span>إنتاج الذهب</span></div>
-        <div class="stat-box troop-box"><strong id="ci-troop-rate"><bdi dir="ltr">+1</bdi> / ث</strong><span>إنتاج الجنود</span></div>
+        <div class="stat-box troop-box"><strong id="ci-troop-rate"><bdi dir="ltr">+1</bdi> / د</strong><span>إنتاج الجنود (بالدقيقة)</span></div>
         <div class="stat-box def-box"><strong id="ci-defense"><bdi dir="ltr">+0%</bdi></strong><span>دفاع السور</span></div>
       </div>
       <div id="ci-theme-wrap" class="theme-picker-wrap">

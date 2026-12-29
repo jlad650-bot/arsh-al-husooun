@@ -214,45 +214,33 @@
     var snowPeakSpots = [];
     var mesaSpots = [];
 
-    // 1. Continuous Connected Sculpted Mountain Chains (saddles + main peaks + side shoulder spurs!)
+    // 1. Natural Small Scattered Multi-Peak Mountain Clusters (real-world ranges, NO worm/snake ridges!)
     var ranges = continent.mountainRanges || [];
     for (var ri = 0; ri < ranges.length; ri++) {
       var rg = ranges[ri];
-      var rpts = rg.pts;
-      for (var si = 0; si < rpts.length - 1; si++) {
-        var ax = rpts[si][0], az = rpts[si][1];
-        var bx = rpts[si + 1][0], bz = rpts[si + 1][1];
-        var segLen = Math.hypot(bx - ax, bz - az);
-        var nx = -(bz - az) / Math.max(1, segLen);
-        var nz = (bx - ax) / Math.max(1, segLen);
-        var count = Math.max(5, Math.ceil(segLen / 11.5));
-        for (var k = 0; k <= count; k++) {
-          var t = k / count;
-          var wobble = (rand() - 0.5) * 4.5;
-          var px = ax + (bx - ax) * t + nx * wobble;
-          var pz = az + (bz - az) * t + nz * wobble;
-          var py = continent.getHeight(px, pz) - 1.4;
-          var isEnd = (si === 0 && k === 0) || (si === rpts.length - 2 && k === count);
-          var tall = isEnd ? 0.82 : (1.15 + Math.sin((t + si * 0.7) * Math.PI * 2) * 0.25 + rand() * 0.45);
-          var span = (rg.halfWidth / 12.5) * (isEnd ? 0.85 : (1.05 + rand() * 0.28));
-          var rec = { x: px, y: py, z: pz, s: span, h: tall, r: Math.atan2(bx - ax, bz - az) + (rand() - 0.5) * 0.5 };
-          if (rg.biome === 'snow') snowPeakSpots.push(rec);
-          else if (rg.biome === 'desert') mesaSpots.push(rec);
-          else peakSpots.push(rec);
+      var lobes = rg.lobes || [];
+      for (var li = 0; li < lobes.length; li++) {
+        var lb = lobes[li];
+        var py = continent.getHeight(lb.x, lb.z) - 1.8;
+        var tall = (0.95 + lb.h * 0.88) * (rg.height / 14.0);
+        var span = (lb.r / 12.8) * (0.94 + rand() * 0.16);
+        var rec = { x: lb.x, y: py, z: lb.z, s: span, h: tall, r: rand() * Math.PI * 2 };
+        if (rg.biome === 'snow') snowPeakSpots.push(rec);
+        else if (rg.biome === 'desert') mesaSpots.push(rec);
+        else peakSpots.push(rec);
 
-          // Connecting lower rocky shoulder spurs along both flanks so the range reads as one solid ridge wall!
-          if (k % 2 === 1 && !isEnd) {
-            [-1, 1].forEach(function (side) {
-              var off = (rg.halfWidth * 0.48 + rand() * 2.5) * side;
-              var sx = px + nx * off;
-              var sz = pz + nz * off;
-              var sy = continent.getHeight(sx, sz) - 1.6;
-              var sRec = { x: sx, y: sy, z: sz, s: span * 0.78, h: tall * (0.58 + rand() * 0.2), r: rand() * Math.PI * 2 };
-              if (rg.biome === 'snow') snowPeakSpots.push(sRec);
-              else if (rg.biome === 'desert') mesaSpots.push(sRec);
-              else peakSpots.push(sRec);
-            });
-          }
+        // Natural scattered foothill sub-peaks clustered organically around each massif
+        var subCount = li === 0 ? 4 : 2;
+        for (var sc = 0; sc < subCount; sc++) {
+          var sa = (sc / subCount) * Math.PI * 2 + rand() * 0.8;
+          var sr = lb.r * (0.42 + rand() * 0.34);
+          var sx = lb.x + Math.cos(sa) * sr;
+          var sz = lb.z + Math.sin(sa) * sr;
+          var sy = continent.getHeight(sx, sz) - 2.0;
+          var sRec = { x: sx, y: sy, z: sz, s: span * (0.48 + rand() * 0.24), h: tall * (0.44 + rand() * 0.28), r: rand() * Math.PI * 2 };
+          if (rg.biome === 'snow') snowPeakSpots.push(sRec);
+          else if (rg.biome === 'desert') mesaSpots.push(sRec);
+          else peakSpots.push(sRec);
         }
       }
     }
@@ -276,6 +264,7 @@
         if (y < 1.35) continue;
         if (!isClearOfCastles(x, z, 6.2)) continue;
         if (continent.queryMountainDistance && continent.queryMountainDistance(x, z).margin < 1.5) continue;
+        if (continent.queryRiverDistance && continent.queryRiverDistance(x, z).margin < 4.5) continue;
         var b = continent.getBiome(x, z, y);
         var s = 0.5 + rand() * 0.52;
         var rot = rand() * Math.PI * 2;
@@ -306,6 +295,7 @@
       var pz = pCapZ + Math.sin(pa) * pr;
       var py = continent.getHeight(px, pz);
       if (py < 1.35 || !isClearOfCastles(px, pz, 4.6)) continue;
+      if (continent.queryRiverDistance && continent.queryRiverDistance(px, pz).margin < 4.5) continue;
       if (pg % 5 === 0) rockSpots.push({ x: px, y: py, z: pz, s: 0.65 + rand() * 0.6, r: rand() * Math.PI * 2 });
       else if (pg % 4 === 0) shrubSpots.push({ x: px, y: py, z: pz, s: 0.55 + rand() * 0.45, r: rand() * Math.PI * 2 });
       else pineSpots.push({ x: px, y: py, z: pz, s: 0.62 + rand() * 0.52, r: rand() * Math.PI * 2 });
@@ -317,6 +307,7 @@
       var z = (rand() - 0.5) * continent.worldD * 0.92;
       var y = continent.getHeight(x, z);
       if (y < 1.35 || !isClearOfCastles(x, z, 4.5)) continue;
+      if (continent.queryRiverDistance && continent.queryRiverDistance(x, z).margin < 4.5) continue;
       rockSpots.push({ x: x, y: y, z: z, s: 0.65 + rand() * 0.72, r: rand() * Math.PI * 2 });
     }
 
@@ -324,25 +315,27 @@
     var col = new THREE.Color();
 
     // Build Sculpted Multi-Peak Mountain Batches (rock base + ridge shoulder + snow cap!)
-    function buildMountainBatch(spots, baseHex, capHex, showCap) {
+    function buildMountainBatch(spots, baseHex, capHex, mode) {
       if (!spots.length) return;
-      var mBaseGeo = new THREE.ConeGeometry(10.8, 14.2, 7);
-      var mShoulderGeo = new THREE.ConeGeometry(8.2, 9.6, 6);
-      var mCapGeo = new THREE.ConeGeometry(5.1, 6.2, 7);
+      var isMesa = mode === 'mesa';
+      var isSnow = mode === 'snow';
+      var mBaseGeo = isMesa ? new THREE.CylinderGeometry(5.8, 10.6, 11.2, 7) : new THREE.ConeGeometry(10.2, 14.6, 7);
+      var mShoulderGeo = isMesa ? new THREE.CylinderGeometry(3.8, 7.6, 8.2, 6) : new THREE.ConeGeometry(7.2, 9.8, 6);
+      var mCapGeo = new THREE.ConeGeometry(4.6, 6.0, 7);
       var baseMat = new THREE.MeshStandardMaterial({ color: baseHex, roughness: 0.9, flatShading: true });
       var shoulderMat = new THREE.MeshStandardMaterial({ color: baseHex, roughness: 0.92, flatShading: true });
       var capMat = new THREE.MeshStandardMaterial({ color: capHex, roughness: 0.65, flatShading: true });
 
       var baseMesh = new THREE.InstancedMesh(mBaseGeo, baseMat, spots.length);
       var shMesh = new THREE.InstancedMesh(mShoulderGeo, shoulderMat, spots.length);
-      var capMesh = showCap ? new THREE.InstancedMesh(mCapGeo, capMat, spots.length) : null;
+      var capMesh = isSnow ? new THREE.InstancedMesh(mCapGeo, capMat, spots.length) : null;
 
       spots.forEach(function (p, idx) {
         var j = 0.8 + ((idx * 37) % 100) / 100 * 0.44;
         var ph = p.h * j;
         var sx = p.s * (0.92 + ((idx * 17) % 100) / 100 * 0.28);
         var sz = p.s * (0.78 + ((idx * 53) % 100) / 100 * 0.34);
-        dummy.position.set(p.x, p.y + 4.8 * ph, p.z);
+        dummy.position.set(p.x, p.y + (isMesa ? 3.8 : 4.8) * ph, p.z);
         dummy.rotation.set(0, p.r, 0);
         dummy.scale.set(sx, ph, sz);
         dummy.updateMatrix();
@@ -350,17 +343,17 @@
         col.set(baseHex).offsetHSL(0, 0, (rand() - 0.5) * 0.08);
         baseMesh.setColorAt(idx, col);
 
-        dummy.position.set(p.x + Math.cos(p.r) * 5.0 * sx, p.y + 3.1 * ph, p.z + Math.sin(p.r) * 5.0 * sz);
+        dummy.position.set(p.x + Math.cos(p.r) * 4.4 * sx, p.y + (isMesa ? 2.5 : 3.1) * ph, p.z + Math.sin(p.r) * 4.4 * sz);
         dummy.rotation.set(0, p.r + 1.1, 0);
-        dummy.scale.set(sx * 1.05, ph * 0.82, sz * 0.92);
+        dummy.scale.set(sx * 0.98, ph * 0.78, sz * 0.9);
         dummy.updateMatrix();
         shMesh.setMatrixAt(idx, dummy.matrix);
         col.offsetHSL(0, 0, -0.04);
         shMesh.setColorAt(idx, col);
 
         if (capMesh) {
-          if (ph > 0.92) {
-            dummy.position.set(p.x, p.y + 9.0 * ph, p.z);
+          if (ph > 0.82) {
+            dummy.position.set(p.x, p.y + 9.1 * ph, p.z);
             dummy.rotation.set(0, p.r, 0);
             dummy.scale.set(sx * 0.92, ph * 0.94, sz * 0.92);
             dummy.updateMatrix();
@@ -377,9 +370,9 @@
       if (capMesh) group.add(capMesh);
     }
 
-    buildMountainBatch(peakSpots, '#686056', '#9e978b', false);
-    buildMountainBatch(snowPeakSpots, '#535c69', '#f2f7fc', true);
-    buildMountainBatch(mesaSpots, '#a87645', '#d9b17c', false);
+    buildMountainBatch(peakSpots, '#686056', '#9e978b', 'rock');
+    buildMountainBatch(snowPeakSpots, '#535c69', '#f2f7fc', 'snow');
+    buildMountainBatch(mesaSpots, '#a87645', '#d9b17c', 'mesa');
 
     function buildTreeBatch(spots, crownHex, trunkHex) {
       if (!spots.length) return;
