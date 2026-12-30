@@ -1371,6 +1371,20 @@
     });
 
     if (isPlayer && !silent) audio.march();
+    if (isPlayer && !silent && window.ArshOnline && window.ArshOnline.token) {
+      var sFrom = window.ArshOnline.serverCapitalId;
+      var sTo = ((sFrom + 1 + (toId % 900)) % 10000);
+      var bIds = pathObj && Array.isArray(pathObj.bridgesUsed) ? pathObj.bridgesUsed.map(function (b) { return b && b.label ? b.label : String(b); }) : [];
+      if (isScout) {
+        window.ArshOnline.scout({ fromCastleId: sFrom, toCastleId: sTo, bridgeIds: bIds }).then(function (res) {
+          if (res && res.ok === false && res.code !== 'NETWORK_ERROR' && res.error) showToast(res.error);
+        });
+      } else {
+        window.ArshOnline.attack({ fromCastleId: sFrom, toCastleId: sTo, troops: send, bridgeIds: bIds }).then(function (res) {
+          if (res && res.ok === false && res.code !== 'NETWORK_ERROR' && res.error) showToast(res.error);
+        });
+      }
+    }
     return true;
   }
 
@@ -1893,6 +1907,8 @@
     citiesOverlay.classList.add('hidden');
     guildsOverlay.classList.add('hidden');
     rankingOverlay.classList.add('hidden');
+    var chatOv = document.getElementById('chat-overlay');
+    if (chatOv) chatOv.classList.add('hidden');
   }
 
   /* ---- Pre-Attack / Scout Preview Modal ---- */
@@ -2143,6 +2159,11 @@
           preset[g.slot] = gid;
           audio.upgrade();
           showToast('تم فتح ' + g.name);
+          if (window.ArshOnline && window.ArshOnline.token) {
+            window.ArshOnline.upgradeGear(gid).then(function (res) {
+              if (res && res.ok === false && res.code !== 'NETWORK_ERROR' && res.error) showToast(res.error);
+            });
+          }
         } else if (act === 'eq') {
           preset[g.slot] = gid;
           audio.select();
@@ -2157,6 +2178,11 @@
           state.meta.ownedGear[gid] = lv + 1;
           audio.upgrade();
           showToast('تم تطوير ' + g.name + ' إلى م' + (lv + 1));
+          if (window.ArshOnline && window.ArshOnline.token) {
+            window.ArshOnline.upgradeGear(gid).then(function (res) {
+              if (res && res.ok === false && res.code !== 'NETWORK_ERROR' && res.error) showToast(res.error);
+            });
+          }
         }
         updateHUD();
         renderEquipmentModal();
@@ -2635,10 +2661,16 @@
     return r === 1 ? '🥇' : r === 2 ? '🥈' : r === 3 ? '🥉' : ('#' + r);
   }
   function updateSeasonPillUI() {
-    var rem = Math.max(0, seasonState.endsAt - Date.now());
+    var online = window.ArshOnline;
+    var sObj = (online && online.leaderboard && online.leaderboard.season)
+      || (online && online.snapshot && online.snapshot.season)
+      || seasonState;
+    var rem = typeof sObj.remainingMs === 'number' && sObj.endsAt
+      ? Math.max(0, sObj.endsAt - Date.now())
+      : Math.max(0, (sObj.endsAt || seasonState.endsAt) - Date.now());
     var pill = document.getElementById('rank-season-pill');
     if (pill) {
-      pill.textContent = 'الموسم ' + seasonState.seasonNumber + ' • يتبقى ' + KS.formatSeasonRemaining(rem);
+      pill.textContent = 'الموسم ' + (sObj.seasonNumber || seasonState.seasonNumber) + ' • يتبقى ' + KS.formatSeasonRemaining(rem);
     }
   }
   function openGuildsModal() {
@@ -2647,12 +2679,98 @@
     uiSocial.confirmDisband = false;
     renderGuildsModal();
     guildsOverlay.classList.remove('hidden');
+    if (window.ArshOnline && window.ArshOnline.token) {
+      window.ArshOnline.refreshLeaderboard().then(function () {
+        if (!guildsOverlay.classList.contains('hidden')) renderGuildsModal();
+      });
+    }
   }
   function renderGuildsModal() {
     document.querySelectorAll('#guild-tabs .social-tab').forEach(function (t) {
       t.classList.toggle('active', t.dataset.gtab === uiSocial.guildTab);
     });
     var body = document.getElementById('guild-body');
+    var online = window.ArshOnline;
+    var noteEl = document.getElementById('guilds-online-note');
+    if (online && online.snapshot) {
+      if (noteEl) noteEl.textContent = 'متصل أونلاين — نقابات لاعبين حقيقيين (' + (online.guilds ? online.guilds.length : 0) + ')';
+      var myGuild = online.snapshot.player && online.snapshot.player.guild;
+      var gList = Array.isArray(online.guilds) ? online.guilds : [];
+      if (uiSocial.guildTab === 'browse') {
+        if (gList.length === 0) {
+          body.innerHTML = '<div class="season-info-card">لا توجد نقابات منشأة بعد — كن أول من ينشئ نقابة حقيقية!</div>';
+          return;
+        }
+        body.innerHTML = '<div class="g-list">' + gList.map(function (g) {
+          var isMine = myGuild && myGuild.id === g.id;
+          var actHtml = isMine
+            ? '<span class="g-badge leader">نقابتك</span>'
+            : (!myGuild ? '<button type="button" class="g-mini-btn" data-ogact="join" data-gid="' + escapeHtml(g.id) + '">انضمام</button>' : '');
+          return '<div class="g-row ' + (isMine ? 'player-row' : '') + '">' +
+            '<div class="g-row-main">' +
+            '<div class="guild-crest" style="width:34px;height:34px;font-size:1.1rem;background:' + escapeHtml(g.color || '#2570e8') + '33;border-color:' + escapeHtml(g.color || '#2570e8') + '">' + escapeHtml(g.emblem || '🛡️') + '</div>' +
+            '<div class="g-row-text">' +
+            '<strong>' + escapeHtml(g.name) + ' <span class="guild-tag" style="background:' + escapeHtml(g.color || '#2570e8') + '">[' + escapeHtml(g.tag) + ']</span></strong>' +
+            '<small>الأعضاء: ' + (g.memberCount || 1) + ' • القلاع: ' + KS.formatCompact(g.castles || 0, true) + ' • القوة: ' + KS.formatCompact(g.power || 0, true) + '</small>' +
+            '</div></div>' + actHtml + '</div>';
+        }).join('') + '</div>';
+        bindOnlineGuildEvents(body);
+        return;
+      }
+      if (!myGuild) {
+        body.innerHTML =
+          '<div class="guild-form">' +
+          '<div class="gf-row-2">' +
+          '<div class="gf-field"><label>اسم النقابة</label><input id="gf-name" class="gf-input" maxlength="22" placeholder="مثال: فرسان الخليج"></div>' +
+          '<div class="gf-field"><label>الرمز (2–4 أحرف)</label><input id="gf-tag" class="gf-input" maxlength="4" placeholder="خليج"></div>' +
+          '</div>' +
+          '<div class="gf-field"><label>الشعار</label><div class="gf-pick-row">' +
+          KS.GUILD_EMBLEMS.map(function (em) {
+            return '<button type="button" class="gf-emblem-btn ' + (uiSocial.draftEmblem === em ? 'active' : '') + '" data-emblem="' + em + '">' + em + '</button>';
+          }).join('') +
+          '</div></div>' +
+          '<div class="gf-field"><label>لون الراية</label><div class="gf-pick-row">' +
+          KS.GUILD_COLORS.map(function (cl) {
+            return '<button type="button" class="gf-color-btn ' + (uiSocial.draftColor === cl ? 'active' : '') + '" data-color="' + cl + '" style="background:' + cl + '" aria-label="لون"></button>';
+          }).join('') +
+          '</div></div>' +
+          '<div class="gf-field"><label>الوصف (اختياري)</label><input id="gf-motto" class="gf-input" maxlength="60" placeholder="شعار النقابة..."></div>' +
+          '<div class="gf-field"><label>الخصوصية</label><div class="gf-privacy-row">' +
+          '<button type="button" class="gf-priv-btn ' + (uiSocial.draftPrivacy === 'open' ? 'active' : '') + '" data-priv="open">مفتوحة للانضمام</button>' +
+          '<button type="button" class="gf-priv-btn ' + (uiSocial.draftPrivacy === 'invite' ? 'active' : '') + '" data-priv="invite">بدعوة فقط</button>' +
+          '</div></div>' +
+          '<div id="gf-err" class="gf-err hidden"></div>' +
+          '<button type="button" id="ogf-submit-btn" class="primary-btn" style="min-height:36px;font-size:0.84rem">إنشاء النقابة أونلاين</button>' +
+          '</div>';
+        bindOnlineGuildEvents(body);
+        return;
+      }
+      var gMatch = gList.find(function (x) { return x.id === myGuild.id; }) || {};
+      var isLeaderOnline = myGuild.leaderUserId && online.userId && myGuild.leaderUserId === online.userId;
+      body.innerHTML =
+        '<div class="guild-hero-card" style="border-color:' + escapeHtml(myGuild.color || '#2570e8') + '">' +
+        '<div class="guild-crest" style="background:' + escapeHtml(myGuild.color || '#2570e8') + '33;border-color:' + escapeHtml(myGuild.color || '#2570e8') + '">' + escapeHtml(myGuild.emblem || '🛡️') + '</div>' +
+        '<div class="guild-hero-info">' +
+        '<div class="guild-hero-title"><span>' + escapeHtml(myGuild.name) + '</span><span class="guild-tag" style="background:' + escapeHtml(myGuild.color || '#2570e8') + '">[' + escapeHtml(myGuild.tag) + ']</span></div>' +
+        (myGuild.motto ? '<div class="guild-motto">' + escapeHtml(myGuild.motto) + '</div>' : '') +
+        '<div class="guild-badges">' +
+        (isLeaderOnline ? '<span class="g-badge leader">👑 القائد</span>' : '<span class="g-badge">عضو حقيقي</span>') +
+        '<span class="g-badge">' + (myGuild.privacy === 'invite' ? 'بدعوة فقط' : 'مفتوحة') + '</span>' +
+        '</div></div></div>' +
+        '<div class="guild-stats-grid">' +
+        '<div class="g-stat"><strong>' + KS.formatCompact(gMatch.power || 0, true) + '</strong><span>القوة</span></div>' +
+        '<div class="g-stat"><strong>' + KS.formatCompact(gMatch.castles || 0, true) + '</strong><span>القلاع</span></div>' +
+        '<div class="g-stat"><strong>' + KS.formatCompact(gMatch.troops || 0, true) + '</strong><span>الجنود</span></div>' +
+        '<div class="g-stat"><strong>' + (gMatch.memberCount || (myGuild.members ? myGuild.members.length : 1)) + '</strong><span>الأعضاء</span></div>' +
+        '</div>' +
+        '<div class="g-actions-row">' +
+        '<button type="button" class="g-mini-btn" data-ogact="open-chat">💬 دردشة النقابة</button>' +
+        '<button type="button" class="g-mini-btn danger" data-ogact="leave">مغادرة النقابة</button>' +
+        '</div>';
+      bindOnlineGuildEvents(body);
+      return;
+    }
+    if (noteEl) noteEl.textContent = 'غير متصل بالسيرفر — وضع العرض المحلي مؤقتاً';
     var rk = getLiveRankings();
     var pg = guildState.playerGuild;
     var activeGuild = KS.getActivePlayerGuild(guildState);
@@ -2774,6 +2892,95 @@
       '<div class="g-list">' + memberRows + '</div>' +
       recruitHtml + actionsHtml;
     bindGuildBodyEvents(body);
+  }
+  function bindOnlineGuildEvents(body) {
+    body.querySelectorAll('.gf-emblem-btn').forEach(function (b) {
+      b.addEventListener('click', function () {
+        uiSocial.draftEmblem = b.dataset.emblem;
+        body.querySelectorAll('.gf-emblem-btn').forEach(function (x) { x.classList.toggle('active', x === b); });
+        audio.click();
+      });
+    });
+    body.querySelectorAll('.gf-color-btn').forEach(function (b) {
+      b.addEventListener('click', function () {
+        uiSocial.draftColor = b.dataset.color;
+        body.querySelectorAll('.gf-color-btn').forEach(function (x) { x.classList.toggle('active', x === b); });
+        audio.click();
+      });
+    });
+    body.querySelectorAll('.gf-priv-btn').forEach(function (b) {
+      b.addEventListener('click', function () {
+        uiSocial.draftPrivacy = b.dataset.priv;
+        body.querySelectorAll('.gf-priv-btn').forEach(function (x) { x.classList.toggle('active', x === b); });
+        audio.click();
+      });
+    });
+    var subBtn = body.querySelector('#ogf-submit-btn');
+    if (subBtn) {
+      subBtn.addEventListener('click', function () {
+        var nm = (body.querySelector('#gf-name').value || '').trim().slice(0, 22);
+        var tg = (body.querySelector('#gf-tag').value || '').trim().slice(0, 4);
+        var mt = (body.querySelector('#gf-motto').value || '').trim().slice(0, 60);
+        var errEl = body.querySelector('#gf-err');
+        if (!nm) { errEl.textContent = 'أدخل اسم النقابة'; errEl.classList.remove('hidden'); audio.error(); return; }
+        if (tg.length < 2) { errEl.textContent = 'الرمز يجب أن يكون من 2 إلى 4 أحرف'; errEl.classList.remove('hidden'); audio.error(); return; }
+        subBtn.disabled = true;
+        window.ArshOnline.createGuild({
+          name: nm,
+          tag: tg,
+          emblem: uiSocial.draftEmblem,
+          color: uiSocial.draftColor,
+          motto: mt,
+          privacy: uiSocial.draftPrivacy,
+        }).then(function (res) {
+          subBtn.disabled = false;
+          if (!res || !res.ok) {
+            errEl.textContent = (res && res.error) || 'تعذر إنشاء النقابة.';
+            errEl.classList.remove('hidden');
+            audio.error();
+            return;
+          }
+          audio.upgrade();
+          showToast('تم إنشاء نقابة ' + nm + ' [' + tg + '] أونلاين!');
+          renderGuildsModal();
+        });
+      });
+    }
+    body.querySelectorAll('[data-ogact]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var act = btn.dataset.ogact;
+        if (act === 'join') {
+          btn.disabled = true;
+          window.ArshOnline.joinGuild(btn.dataset.gid).then(function (res) {
+            btn.disabled = false;
+            if (!res || !res.ok) {
+              audio.error();
+              showToast((res && res.error) || 'تعذر الانضمام للنقابة.');
+              return;
+            }
+            audio.upgrade();
+            uiSocial.guildTab = 'mine';
+            showToast('انضممت إلى النقابة!');
+            renderGuildsModal();
+          });
+        } else if (act === 'leave') {
+          btn.disabled = true;
+          window.ArshOnline.leaveGuild().then(function (res) {
+            btn.disabled = false;
+            if (!res || !res.ok) {
+              audio.error();
+              showToast((res && res.error) || 'تعذر مغادرة النقابة.');
+              return;
+            }
+            audio.click();
+            showToast('تمت مغادرة النقابة');
+            renderGuildsModal();
+          });
+        } else if (act === 'open-chat') {
+          openChatModal('guild');
+        }
+      });
+    });
   }
   function bindGuildBodyEvents(body) {
     body.querySelectorAll('.gf-emblem-btn').forEach(function (b) {
@@ -2902,12 +3109,80 @@
     state.radialId = -1;
     renderRankingModal();
     rankingOverlay.classList.remove('hidden');
+    if (window.ArshOnline && window.ArshOnline.token) {
+      window.ArshOnline.refreshLeaderboard().then(function () {
+        if (!rankingOverlay.classList.contains('hidden')) renderRankingModal();
+      });
+    }
   }
   function renderRankingModal() {
     updateSeasonPillUI();
     document.querySelectorAll('#rank-tabs .social-tab').forEach(function (t) {
       t.classList.toggle('active', t.dataset.rtab === uiSocial.rankTab);
     });
+    var online = window.ArshOnline;
+    if (online && online.leaderboard && Array.isArray(online.leaderboard.kingdoms)) {
+      var lb = online.leaderboard;
+      var lbK = lb.kingdoms || [];
+      var lbG = lb.guilds || [];
+      var lbS = lb.season || seasonState;
+      var meRow = lbK.find(function (k) { return online.userId && k.userId === online.userId; });
+      var sumElOn = document.getElementById('rank-player-summary');
+      if (sumElOn) {
+        sumElOn.textContent = meRow
+          ? ('ترتيبك أونلاين: #' + meRow.rank + ' • القوة: ' + KS.formatCompact(meRow.power || 0, true))
+          : ('لاعبون أونلاين: ' + lbK.length);
+      }
+      var bodyOn = document.getElementById('rank-body');
+      if (uiSocial.rankTab === 'kingdoms') {
+        bodyOn.innerHTML = '<div class="g-list">' + lbK.map(function (k) {
+          var isMe = online.userId && k.userId === online.userId;
+          var tagHtml = k.guildTag ? ' <span class="guild-tag" style="background:' + escapeHtml(k.color || '#2570e8') + '">[' + escapeHtml(k.guildTag) + ']</span>' : '';
+          var rankCls = k.rank === 1 ? 'rank-top-1' : (k.rank === 2 ? 'rank-top-2' : (k.rank === 3 ? 'rank-top-3' : ''));
+          return '<div class="g-row ' + rankCls + ' ' + (isMe ? 'player-row' : '') + '" data-rk-uid="' + escapeHtml(k.userId || '') + '">' +
+            '<div class="g-row-main">' +
+            '<span class="g-rank-num">' + medalForRank(k.rank) + '</span>' +
+            '<span class="g-dot" style="background:' + escapeHtml(k.color || '#38bdf8') + '"></span>' +
+            '<div class="g-row-text">' +
+            '<strong>' + escapeHtml(k.name) + tagHtml + (isMe ? ' 👑' : '') + '</strong>' +
+            '<small>القلاع: ' + KS.formatCompact(k.castles || 0, true) + ' • الجنود: ' + KS.formatCompact(k.troops || 0, true) + '</small>' +
+            '</div></div>' +
+            '<div class="g-row-right"><strong>' + KS.formatCompact(k.power || 0, true) + '</strong><small>قوة</small></div>' +
+            '</div>';
+        }).join('') + '</div>';
+        return;
+      }
+      if (uiSocial.rankTab === 'guilds') {
+        if (lbG.length === 0) {
+          bodyOn.innerHTML = '<div class="season-info-card">لا توجد نقابات مسجلة في هذا الموسم بعد.</div>';
+          return;
+        }
+        var myGId = online.snapshot && online.snapshot.player && online.snapshot.player.guild ? online.snapshot.player.guild.id : null;
+        bodyOn.innerHTML = '<div class="g-list">' + lbG.map(function (g) {
+          var gRankCls = g.rank === 1 ? 'rank-top-1' : (g.rank === 2 ? 'rank-top-2' : (g.rank === 3 ? 'rank-top-3' : ''));
+          return '<div class="g-row ' + gRankCls + ' ' + (myGId && g.id === myGId ? 'player-row' : '') + '">' +
+            '<div class="g-row-main">' +
+            '<span class="g-rank-num">' + medalForRank(g.rank) + '</span>' +
+            '<div class="guild-crest" style="width:30px;height:30px;font-size:1rem;background:' + escapeHtml(g.color || '#2570e8') + '33;border-color:' + escapeHtml(g.color || '#2570e8') + '">' + escapeHtml(g.emblem || '🛡️') + '</div>' +
+            '<div class="g-row-text">' +
+            '<strong>' + escapeHtml(g.name) + ' <span class="guild-tag" style="background:' + escapeHtml(g.color || '#2570e8') + '">[' + escapeHtml(g.tag) + ']</span></strong>' +
+            '<small>الأعضاء: ' + (g.memberCount || 1) + ' • القلاع: ' + KS.formatCompact(g.castles || 0, true) + '</small>' +
+            '</div></div>' +
+            '<div class="g-row-right"><strong>' + KS.formatCompact(g.power || 0, true) + '</strong><small>قوة</small></div>' +
+            '</div>';
+        }).join('') + '</div>';
+        return;
+      }
+      var sRem = Math.max(0, (lbS.endsAt || Date.now()) - Date.now());
+      var sHist = Array.isArray(lbS.history) ? lbS.history : [];
+      bodyOn.innerHTML =
+        '<div class="season-info-card"><strong>الموسم الحالي أونلاين: ' + (lbS.seasonNumber || 1) + '</strong><br>يتبقى: ' + KS.formatSeasonRemaining(sRem) + '<br>المدن والمستويات والذهب والجنود تعود للبداية كل 30 يوماً • النقابة والعتاد والجواهر محفوظة</div>' +
+        '<div class="g-section-title">سجل أبطال المواسم (' + sHist.length + ')</div>' +
+        (sHist.length === 0 ? '<div class="season-info-card">لا توجد مواسم سابقة مسجلة بعد.</div>' : '<div class="g-list">' + sHist.map(function (h) {
+          return '<div class="g-row"><div class="g-row-main"><span class="g-rank-num">🏆</span><div class="g-row-text"><strong>الموسم ' + h.seasonNumber + ' — ' + escapeHtml(h.championName || '') + '</strong></div></div><div class="g-row-right"><strong>' + KS.formatCompact(h.championPower || 0, true) + '</strong><small>قوة</small></div></div>';
+        }).join('') + '</div>');
+      return;
+    }
     var rk = getLiveRankings();
     var pk = rk.playerKingdom;
     var sumEl = document.getElementById('rank-player-summary');
@@ -3099,6 +3374,24 @@
   });
 
   document.getElementById('btn-collect-tax').addEventListener('click', function () {
+    if (window.ArshOnline && window.ArshOnline.token) {
+      window.ArshOnline.collectTax().then(function (res) {
+        if (!res || !res.ok) {
+          audio.error();
+          if (res && res.taxNextAt) setTaxNextAt(res.taxNextAt);
+          showToast((res && res.error) || ('الجباية القادمة بعد ' + formatCountdownHMS((res && res.remainingMs) || getTaxRemainingMs())));
+          updateTaxButton();
+          return;
+        }
+        if (typeof res.taxNextAt === 'number') setTaxNextAt(res.taxNextAt);
+        if (typeof res.gold === 'number') state.gold = res.gold;
+        if (res.amount > 0) spawnFloatingCoins(res.amount);
+        audio.upgrade();
+        updateHUD();
+        showToast('تم جمع جباية 10%: +' + KS.formatCompact(res.amount || 0, true) + ' ذهب (تعود بعد 12 ساعة)');
+      });
+      return;
+    }
     var rem = getTaxRemainingMs();
     if (rem > 0) {
       audio.error();
@@ -3149,6 +3442,11 @@
     if (fromRadial) {
       var growNote = nextTier > prevTier ? ' • 🏰 زاد حجم القلعة!' : '';
       showToast('تم تطوير ' + continent.getName(sid) + ' إلى م' + continent.level[sid] + growNote);
+    }
+    if (window.ArshOnline && window.ArshOnline.token) {
+      window.ArshOnline.upgradeCastle(window.ArshOnline.serverCapitalId).then(function (res) {
+        if (res && res.ok === false && res.code !== 'NETWORK_ERROR' && res.error) showToast(res.error);
+      });
     }
     refreshLOD(true);
     updateHUD();
@@ -4036,10 +4334,238 @@
     },
   };
 
+  /* ---- v4.0.0 Live Global + Guild Chat & Online Sync Wiring ---- */
+  var chatOverlay = document.getElementById('chat-overlay');
+  var chatMessagesEl = document.getElementById('chat-messages');
+  var chatErrorEl = document.getElementById('chat-error');
+  var chatInputEl = document.getElementById('chat-input');
+  var chatUnreadDot = document.getElementById('chat-unread-dot');
+  var chatConnBadge = document.getElementById('chat-conn-badge');
+  var netStatusDot = document.getElementById('net-status-dot');
+  var netOfflineBanner = document.getElementById('net-offline-banner');
+  var chatState = { tab: 'global', errorTimer: null };
+
+  function updateOnlineStatusUI(st) {
+    var cls = st === 'online' ? 'online' : (st === 'reconnecting' ? 'reconnecting' : 'offline');
+    var lbl = st === 'online' ? 'متصل أونلاين' : (st === 'reconnecting' ? 'جاري الاتصال...' : 'غير متصل');
+    if (netStatusDot) {
+      netStatusDot.className = 'net-dot ' + cls;
+      netStatusDot.title = lbl;
+    }
+    if (netOfflineBanner) {
+      if (st === 'online') netOfflineBanner.classList.add('hidden');
+      else {
+        netOfflineBanner.textContent = st === 'reconnecting'
+          ? 'جاري الاتصال بالسيرفر المباشر...'
+          : 'لا يوجد اتصال بالسيرفر — جاري إعادة المحاولة...';
+        netOfflineBanner.classList.remove('hidden');
+      }
+    }
+    if (chatConnBadge) {
+      chatConnBadge.className = 'chat-conn-badge ' + cls;
+      chatConnBadge.textContent = lbl;
+    }
+  }
+
+  function showChatError(msg) {
+    if (!chatErrorEl) return;
+    chatErrorEl.textContent = msg || 'حدث خطأ في الدردشة.';
+    chatErrorEl.classList.remove('hidden');
+    if (chatState.errorTimer) clearTimeout(chatState.errorTimer);
+    chatState.errorTimer = setTimeout(function () {
+      if (chatErrorEl) chatErrorEl.classList.add('hidden');
+    }, 5500);
+  }
+
+  function formatChatTime(ts) {
+    var d = new Date(ts || Date.now());
+    var hh = String(d.getHours()).padStart(2, '0');
+    var mm = String(d.getMinutes()).padStart(2, '0');
+    return hh + ':' + mm;
+  }
+
+  function renderChatMessages() {
+    if (!chatMessagesEl) return;
+    var online = window.ArshOnline;
+    document.querySelectorAll('#chat-tabs .social-tab').forEach(function (t) {
+      t.classList.toggle('active', t.dataset.ctab === chatState.tab);
+    });
+    if (!online) {
+      chatMessagesEl.innerHTML = '<div class="chat-empty">تعذر تهيئة الدردشة المباشرة.</div>';
+      return;
+    }
+    var myGuild = online.snapshot && online.snapshot.player && online.snapshot.player.guild;
+    if (chatState.tab === 'guild' && !myGuild) {
+      chatMessagesEl.innerHTML =
+        '<div class="chat-empty">انضم إلى نقابة أو أنشئ واحدة للوصول إلى دردشة النقابة الخاصة.<br>' +
+        '<button type="button" class="g-mini-btn" id="chat-go-guilds">فتح النقابات</button></div>';
+      var goBtn = document.getElementById('chat-go-guilds');
+      if (goBtn) goBtn.addEventListener('click', function () { openGuildsModal(); });
+      return;
+    }
+    var list = (online.chatHistory && online.chatHistory[chatState.tab]) || [];
+    if (list.length === 0) {
+      chatMessagesEl.innerHTML = '<div class="chat-empty">لا توجد رسائل بعد — ابدأ المحادثة الآن!</div>';
+      return;
+    }
+    chatMessagesEl.innerHTML = list.map(function (m) {
+      var mine = online.userId && m.senderUserId === online.userId;
+      var tagHtml = m.senderGuildTag ? ' <span class="guild-tag" style="background:#2570e8">[' + escapeHtml(m.senderGuildTag) + ']</span>' : '';
+      var actHtml = mine ? '' :
+        '<div class="chat-actions">' +
+          '<button type="button" class="chat-act-btn report" data-cact="report" data-mid="' + escapeHtml(m.id || '') + '" data-uid="' + escapeHtml(m.senderUserId || '') + '">إبلاغ</button>' +
+          '<button type="button" class="chat-act-btn block" data-cact="block" data-uid="' + escapeHtml(m.senderUserId || '') + '">حظر</button>' +
+        '</div>';
+      return '<div class="chat-bubble ' + (mine ? 'mine' : '') + '">' +
+        '<div class="chat-meta">' +
+          '<span class="chat-sender">' + escapeHtml(m.senderName || 'قائد') + tagHtml + '</span>' +
+          '<span class="chat-time">' + formatChatTime(m.createdAt) + '</span>' +
+        '</div>' +
+        '<div class="chat-text">' + escapeHtml(m.body || '') + '</div>' +
+        actHtml +
+      '</div>';
+    }).join('');
+    chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight;
+
+    chatMessagesEl.querySelectorAll('[data-cact]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var act = btn.dataset.cact;
+        var uid = btn.dataset.uid;
+        var mid = btn.dataset.mid;
+        if (act === 'block') {
+          online.blockUser(uid, false).then(function () {
+            showToast('تم حظر اللاعب من الدردشة');
+            renderChatMessages();
+          });
+        } else if (act === 'report') {
+          online.reportMessage({
+            targetUserId: uid,
+            messageId: mid,
+            roomKey: online.chatRoomKeys[chatState.tab] || chatState.tab,
+            reason: 'abuse',
+          }).then(function (res) {
+            if (res && res.ok) showToast('تم إرسال البلاغ للمراجعة');
+            else showChatError((res && res.error) || 'تعذر إرسال البلاغ.');
+          });
+        }
+      });
+    });
+  }
+
+  function openChatModal(tab) {
+    closeAllModals();
+    state.radialId = -1;
+    if (tab === 'guild' || tab === 'global') chatState.tab = tab;
+    if (chatUnreadDot) chatUnreadDot.classList.add('hidden');
+    if (chatErrorEl) chatErrorEl.classList.add('hidden');
+    renderChatMessages();
+    if (chatOverlay) chatOverlay.classList.remove('hidden');
+    if (window.ArshOnline && window.ArshOnline.token) {
+      window.ArshOnline.loadChatHistory(chatState.tab).then(function () {
+        renderChatMessages();
+      });
+    }
+  }
+
+  var btnOpenChat = document.getElementById('btn-open-chat');
+  if (btnOpenChat) btnOpenChat.addEventListener('click', function () { openChatModal(); audio.click(); });
+  var btnCloseChat = document.getElementById('close-chat');
+  if (btnCloseChat) btnCloseChat.addEventListener('click', function () { if (chatOverlay) chatOverlay.classList.add('hidden'); });
+  document.querySelectorAll('#chat-tabs .social-tab').forEach(function (t) {
+    t.addEventListener('click', function () {
+      chatState.tab = t.dataset.ctab === 'guild' ? 'guild' : 'global';
+      if (chatErrorEl) chatErrorEl.classList.add('hidden');
+      audio.click();
+      renderChatMessages();
+      if (window.ArshOnline && window.ArshOnline.token) {
+        window.ArshOnline.loadChatHistory(chatState.tab).then(function () { renderChatMessages(); });
+      }
+    });
+  });
+  var chatForm = document.getElementById('chat-form');
+  if (chatForm) {
+    chatForm.addEventListener('submit', function (e) {
+      e.preventDefault();
+      var text = (chatInputEl ? chatInputEl.value : '').trim();
+      if (!text) return;
+      if (!window.ArshOnline || !window.ArshOnline.token) {
+        showChatError('لا يوجد اتصال بالسيرفر حالياً.');
+        return;
+      }
+      if (chatErrorEl) chatErrorEl.classList.add('hidden');
+      window.ArshOnline.sendChat(chatState.tab, text).then(function (res) {
+        if (res && res.ok === false) {
+          audio.error();
+          showChatError(res.error || 'تعذر إرسال الرسالة.');
+          return;
+        }
+        if (chatInputEl) chatInputEl.value = '';
+      });
+    });
+  }
+
+  if (window.ArshOnline) {
+    window.ArshOnline.on('status', updateOnlineStatusUI);
+    window.ArshOnline.on('snapshot', function (snap) {
+      if (!snap || !snap.player) return;
+      if (typeof snap.player.taxNextAt === 'number') setTaxNextAt(snap.player.taxNextAt);
+      if (snap.season && snap.season.endsAt) {
+        seasonState.seasonNumber = snap.season.seasonNumber || seasonState.seasonNumber;
+        seasonState.endsAt = snap.season.endsAt;
+      }
+      updateSeasonPillUI();
+      updateTaxButton();
+      if (!guildsOverlay.classList.contains('hidden')) renderGuildsModal();
+    });
+    window.ArshOnline.on('leaderboard', function () {
+      if (!rankingOverlay.classList.contains('hidden')) renderRankingModal();
+      if (!guildsOverlay.classList.contains('hidden')) renderGuildsModal();
+    });
+    window.ArshOnline.on('chat.history', function (ev) {
+      if (chatOverlay && !chatOverlay.classList.contains('hidden') && ev.scope === chatState.tab) {
+        renderChatMessages();
+      }
+    });
+    window.ArshOnline.on('chat.message', function (ev) {
+      if (chatOverlay && !chatOverlay.classList.contains('hidden')) {
+        if (ev.scope === chatState.tab) renderChatMessages();
+      } else if (chatUnreadDot && ev.message && ev.message.senderUserId !== window.ArshOnline.userId) {
+        chatUnreadDot.classList.remove('hidden');
+      }
+    });
+    window.ArshOnline.on('chat.error', function (ev) {
+      audio.error();
+      showChatError(ev && ev.error ? ev.error : 'تم رفض الرسالة.');
+    });
+    window.__ARSH_DEBUG__.openChat = function (tab) { openChatModal(tab || 'global'); };
+    window.__ARSH_DEBUG__.getOnlineState = function () {
+      var o = window.ArshOnline;
+      return {
+        status: o.status,
+        userId: o.userId,
+        displayName: o.displayName,
+        hasToken: !!o.token,
+        serverCapitalId: o.serverCapitalId,
+        onlinePlayers: o.onlinePlayers,
+        guild: o.snapshot && o.snapshot.player ? o.snapshot.player.guild : null,
+        guildsCount: o.guilds ? o.guilds.length : 0,
+        leaderboardKingdoms: o.leaderboard && o.leaderboard.kingdoms ? o.leaderboard.kingdoms.length : 0,
+        chatGlobalCount: o.chatHistory.global.length,
+        chatGuildCount: o.chatHistory.guild.length,
+        seasonNumber: o.snapshot && o.snapshot.season ? o.snapshot.season.seasonNumber : null,
+      };
+    };
+    window.__ARSH_DEBUG__.connectOnline = function (name) { return window.ArshOnline.connect(name); };
+  }
+
   resetMatch(true);
   if (Date.now() >= seasonState.endsAt) {
     rolloverToNewSeason(true);
   }
   startIntro();
+  if (window.ArshOnline) {
+    updateOnlineStatusUI('reconnecting');
+    window.ArshOnline.connect();
+  }
   requestAnimationFrame(animate);
 })();

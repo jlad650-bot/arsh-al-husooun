@@ -67,8 +67,9 @@
       <div class="stat-pill gold-pill" title="الذهب"><span>🪙</span><span id="gold-val">200</span></div>
       <div class="stat-pill gem-pill" title="جواهر التطوير"><span>💎</span><span id="gems-val">0</span></div>
       <div class="stat-pill" title="إجمالي الجنود"><span>⚔️</span><span id="troops-val">0</span></div>
-      <div class="stat-pill timer-pill" id="timer-val">00:00</div>
+      <div class="stat-pill timer-pill" title="وقت الجلسة وحالة الاتصال"><span id="net-status-dot" class="net-dot reconnecting" title="جاري الاتصال بالسيرفر..."></span><span id="timer-val">00:00</span></div>
     </div>
+    <div id="net-offline-banner" class="net-offline-banner hidden" role="status" aria-live="polite">لا يوجد اتصال بالسيرفر — جاري إعادة المحاولة...</div>
 
     <div class="top-corner-row">
       <!-- Top-Right: Cartoon Commander Portrait Avatar -> Opens Equipment & Loadouts -->
@@ -221,13 +222,17 @@
   <!-- Bottom Tactical Bar (Clean 2-Button Thumb Dock Only) -->
   <footer id="hud-bottom" class="hidden">
     <div class="bottom-nav-row">
-      <!-- Clean 4-Button Thumb-Friendly Menu Dock -->
-      <div class="meta-dock meta-dock-4">
+      <!-- Clean 5-Button Thumb-Friendly Menu Dock -->
+      <div class="meta-dock meta-dock-5">
         <button id="btn-open-cities" class="meta-btn">
           <span>📋</span><span>القلاع</span>
         </button>
         <button id="btn-open-guilds" class="meta-btn">
           <span>🛡️</span><span>النقابات</span>
+        </button>
+        <button id="btn-open-chat" class="meta-btn chat-dock-btn">
+          <span>💬</span><span>الدردشة</span>
+          <i id="chat-unread-dot" class="chat-unread-dot hidden" aria-hidden="true"></i>
         </button>
         <button id="btn-open-ranking" class="meta-btn">
           <span>🏆</span><span>الترتيب</span>
@@ -397,12 +402,35 @@
         <h3>النقابات والتحالفات</h3>
         <button id="close-guilds" class="modal-close" aria-label="إغلاق">✕</button>
       </div>
-      <div class="social-note">محلي حالياً مع ممالك الذكاء الاصطناعي — جاهز للربط بأونلاين لاحقاً</div>
+      <div id="guilds-online-note" class="social-note">متصل أونلاين — نقابات لاعبين حقيقيين فقط</div>
       <div class="social-tabs" id="guild-tabs">
         <button type="button" class="social-tab active" data-gtab="mine">نقابتي</button>
         <button type="button" class="social-tab" data-gtab="browse">استعراض النقابات</button>
       </div>
       <div id="guild-body" class="social-body"></div>
+    </div>
+  </div>
+
+  <!-- Live Global & Guild Chat Modal -->
+  <div id="chat-overlay" class="modal-overlay hidden">
+    <div class="modal-card wide-card social-card chat-card">
+      <div class="modal-header">
+        <div class="chat-hdr-title">
+          <h3>الدردشة المباشرة</h3>
+          <span id="chat-conn-badge" class="chat-conn-badge reconnecting">جاري الاتصال</span>
+        </div>
+        <button id="close-chat" class="modal-close" aria-label="إغلاق">✕</button>
+      </div>
+      <div class="social-tabs chat-tabs" id="chat-tabs">
+        <button type="button" class="social-tab active" data-ctab="global">عامة</button>
+        <button type="button" class="social-tab" data-ctab="guild">النقابة</button>
+      </div>
+      <div id="chat-error" class="chat-error hidden" role="alert"></div>
+      <div id="chat-messages" class="chat-messages" aria-live="polite"></div>
+      <form id="chat-form" class="chat-form" autocomplete="off">
+        <input type="text" id="chat-input" class="chat-input" maxlength="280" placeholder="اكتب رسالتك هنا..." aria-label="نص الرسالة">
+        <button type="submit" id="chat-send-btn" class="g-mini-btn chat-send-btn">إرسال</button>
+      </form>
     </div>
   </div>
 
@@ -460,6 +488,7 @@
   <script src="systems.js"></script>
   <script src="world.js"></script>
   <script src="hero3d.js"></script>
+  <script src="online.js"></script>
   <script src="game.js"></script>
 </body>
 </html>
