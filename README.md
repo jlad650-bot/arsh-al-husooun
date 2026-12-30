@@ -4,10 +4,10 @@
 
 # عرش الحصون — قارة الـ 10,000 قلعة
 
-**الإصدار:** `v3.19.0` (`versionCode: 25`)  
+**الإصدار:** `v3.19.1` (`versionCode: 26`)  
 لعبة استراتيجية ثلاثية الأبعاد بطابع كرتوني متماسك (Cel-Shaded / 3D Cartoon) بالوقت الفعلي وباللغة العربية (RTL)، مبنية باستخدام Three.js وتعمل مباشرة على المتصفح أو كتطبيق أندرويد.
 
-[**تحميل ملف APK (الإصدار v3.19.0)**](https://github.com/jlad650-bot/arsh-al-husooun/releases/tag/v3.19.0) • [**رابط الويب (GitHub Pages)**](https://jlad650-bot.github.io/arsh-al-husooun/)
+[**تحميل ملف APK (الإصدار v3.19.1)**](https://github.com/jlad650-bot/arsh-al-husooun/releases/tag/v3.19.1) • [**رابط الويب (GitHub Pages)**](https://jlad650-bot.github.io/arsh-al-husooun/) • [**سياسة الخصوصية**](https://github.com/jlad650-bot/arsh-al-husooun/blob/main/PRIVACY.md)
 
 </div>
 
@@ -17,7 +17,12 @@
 
 في **عرش الحصون** تقود **مملكة العز** لبسط السيطرة على **خريطة عالم حقيقية** تضم **10,000 قلعة**، و**16 نهراً**، و**20 مجموعة جبلية متفرقة**، و**4,702 شجرة**، و**86 جسراً** تربط القارات وتعبر البحار والأنهار. تتنافس الممالك عبر نظام **النقابات** و**لوحة الترتيب** و**موسم مدته 30 يوماً**.
 
-## أبرز مزايا الإصدار v3.19.0
+## الجديد في الإصدار v3.19.1
+
+- إضافة صفحة **سياسة الخصوصية** ([`PRIVACY.md`](https://github.com/jlad650-bot/arsh-al-husooun/blob/main/PRIVACY.md)) باللغة العربية توضّح التخزين المحلي واستخدام Google Fonts وعدم وجود إعلانات أو مدفوعات حقيقية.
+- إضافة رابط **سياسة الخصوصية** في أسفل نافذة **العتاد والأطقم** داخل اللعبة للوصول المباشر إليها.
+
+## أبرز مزايا السلسلة v3.19
 
 - **تحويل بصري كرتوني ثلاثي الأبعاد شامل (Cel-Shaded / 3D Cartoon):** ألوان زاهية ومتناسقة وتدرجات وظلال ناعمة وتوهج عبر العالم والطبيعة والقلاع والجسور والسماء والمياه والشلالات والجيوش.
 - **قائد ثلاثي الأبعاد مُعاد تصميمه وعتاد بأيقونات SVG:** مجسم قائد كرتوني جديد قابل للتدوير، مع 6 خانات عتاد كرتونية بأيقونات SVG واضحة، وأفاتار للقائد في الشريط العلوي لفتح نافذة العتاد والأطقم مباشرة.
@@ -75,12 +80,12 @@ python3 -m http.server 8000
 
 ## تثبيت نسخة الأندرويد (APK)
 
-يتوفر ملف APK الموقّع للإصدار `v3.19.0` (`versionCode: 25`) ضمن مرفقات الإصدار:
+يتوفر ملف APK الموقّع للإصدار `v3.19.1` (`versionCode: 26`) ضمن مرفقات الإصدار:
 
-- **صفحة الإصدار:** [Release v3.19.0](https://github.com/jlad650-bot/arsh-al-husooun/releases/tag/v3.19.0)
-- **التحميل المباشر:** [Arsh-Al-Husooun.apk](https://github.com/jlad650-bot/arsh-al-husooun/releases/download/v3.19.0/Arsh-Al-Husooun.apk)
+- **صفحة الإصدار:** [Release v3.19.1](https://github.com/jlad650-bot/arsh-al-husooun/releases/tag/v3.19.1)
+- **التحميل المباشر:** [Arsh-Al-Husooun.apk](https://github.com/jlad650-bot/arsh-al-husooun/releases/download/v3.19.1/Arsh-Al-Husooun.apk)
 - **الحجم:** `1,669,115` بايت (~1.59 ميجابايت)
-- **بصمة SHA-256:** `0542ed6f7310037cb85ef0e4de53c19d9c497a42c2089a70ac9fcb45c9d26736`
+- **بصمة SHA-256:** `ba85ee9fb969ad9aa34443df6338f443bd06e731a3e5a2f695bf9a02632d3531`
 
 **خطوات التثبيت:**
 1. حمّل ملف `Arsh-Al-Husooun.apk` على جهاز أندرويد.
@@ -104,6 +109,7 @@ python3 -m http.server 8000
 ├── intro-bg.jpg     # خلفية شاشة البداية السينمائية
 ├── three.min.js     # مكتبة Three.js
 ├── screenshots/     # لقطات شاشة الإصدارات v3.4.0 و v3.5.0 و v3.19.0
+├── PRIVACY.md       # سياسة خصوصية تطبيق عرش الحصون
 ├── .gitignore
 └── README.md
 ```
