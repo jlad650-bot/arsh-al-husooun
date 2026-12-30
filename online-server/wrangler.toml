@@ -1,0 +1,43 @@
+# عرش الحصون — Cloudflare Workers Configuration Template (Zero-Secret)
+# استبدل القيم المؤقتة أدناه بعد إنشاء قاعدة بيانات D1 على حساب Cloudflare الخاص بك.
+# لا تضع أي أسرار أو مفاتيح حقيقية في هذا الملف؛ استخدم:
+#   wrangler secret put SESSION_SECRET
+#   wrangler secret put OTP_PROVIDER_API_KEY
+#   wrangler secret put HUAWEI_OAUTH_SECRET
+#   wrangler secret put GOOGLE_OAUTH_CLIENT_SECRET
+
+name = "arsh-al-husooun-online"
+main = "src/index.js"
+compatibility_date = "2026-01-01"
+compatibility_flags = ["nodejs_compat"]
+
+[vars]
+ENVIRONMENT = "development"
+WORLD_SEED = "20261229"
+TOTAL_CASTLES = "10000"
+TOTAL_BRIDGES = "86"
+TOTAL_TREES = "4702"
+SEASON_DURATION_DAYS = "30"
+TAX_COOLDOWN_HOURS = "12"
+# ملاحظة: عرّف النطاق المسموح به لواجهة اللعبة (CORS) عند الإطلاق الرسمي
+ALLOWED_ORIGINS = "https://arsh.example.com,http://localhost:8787"
+# تفعيل وضع التحقق الوهمي للبريد OTP محلياً فقط — عطّله (false) في الإنتاج!
+ALLOW_DEV_OTP = "true"
+
+# قاعدة بيانات D1 (SQLite الموزّعة على Cloudflare)
+[[d1_databases]]
+binding = "DB"
+database_name = "arsh_al_husooun_db"
+# استبدل بالقيمة التي يُرجعها الأمر: wrangler d1 create arsh_al_husooun_db
+database_id = "00000000-0000-0000-0000-000000000000"
+
+# كائنات Durable Objects الموثوقة (عالم اللعبة + غرف الدردشة الفورية)
+[durable_objects]
+bindings = [
+  { name = "WORLD_DO", class_name = "WorldDurableObject" },
+  { name = "CHAT_DO", class_name = "ChatDurableObject" }
+]
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["WorldDurableObject", "ChatDurableObject"]

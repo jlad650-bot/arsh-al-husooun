@@ -1,0 +1,17 @@
+{
+  "name": "arsh-al-husooun-online",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "عرش الحصون — Authoritative Online Multiplayer Backend Starter Package (Cloudflare Workers + Durable Objects + D1)",
+  "scripts": {
+    "check": "node --check src/rules.js && node --check src/world-do.js && node --check src/chat-do.js && node --check src/index.js && node --check src/client-adapter.js && node --check tests/verify-online.mjs",
+    "test": "node tests/verify-online.mjs",
+    "verify": "npm run check && npm test",
+    "dev": "wrangler dev",
+    "deploy:dry-run": "wrangler deploy --dry-run"
+  },
+  "engines": {
+    "node": ">=20.0.0"
+  }
+}

@@ -60,6 +60,15 @@
 
 </div>
 
+## الخادم الأونلاين (`online-server/`)
+
+تحتوي الحزمة داخل مجلد [`online-server/`](online-server/) على **نواة الخادم السحابي الموثوق للعب الجماعي الحقيقي** المبنية باستخدام **Cloudflare Workers + Durable Objects + D1 (SQLite) + WebSockets** وجاهزة للنشر والإعداد لاحقاً، بينما يبقى عميل اللعبة المباشر حالياً على الإصدار **`v3.19.1`**:
+
+- **وثيقة المعمارية الكاملة ومكافحة الغش:** [`online-server/ARCHITECTURE-AR.md`](https://github.com/jlad650-bot/arsh-al-husooun/blob/main/online-server/ARCHITECTURE-AR.md)
+- **مخطط قاعدة البيانات (D1 / SQLite):** [`online-server/schema.sql`](https://github.com/jlad650-bot/arsh-al-husooun/blob/main/online-server/schema.sql)
+- **قالب الإعداد (خالي من الأسرار):** `online-server/wrangler.toml`
+- **الشيفرة والاختبارات:** `online-server/src/*.js` و`online-server/tests/verify-online.mjs`
+
 ## التشغيل عبر الويب (GitHub Pages)
 
 ملفات اللعبة الـ 12 موجودة في جذر المستودع مباشرة وجاهزة للنشر عبر الرابط الدائم:
@@ -110,6 +119,7 @@ python3 -m http.server 8000
 ├── three.min.js     # مكتبة Three.js
 ├── screenshots/     # لقطات شاشة الإصدارات v3.4.0 و v3.5.0 و v3.19.0
 ├── PRIVACY.md       # سياسة خصوصية تطبيق عرش الحصون
+├── online-server/   # حزمة البداية للخادم الأونلاين (Cloudflare Workers + DO + D1 + WebSockets)
 ├── .gitignore
 └── README.md
 ```
