@@ -47,7 +47,36 @@
     ctx.closePath();
   }
 
-  /* ---- Rich Dressed Ashlar Stone Masonry (Customizable Biome Tint) ---- */
+  /* ---- Shared Crisp Nearest-Filter Stepped Toon Gradient Ramps (v3.19.0) ---- */
+  function createToonGradientMap(levels) {
+    var w = levels.length;
+    var data = new Uint8Array(w * 4);
+    for (var i = 0; i < w; i++) {
+      var v = levels[i];
+      data[i * 4] = v;
+      data[i * 4 + 1] = v;
+      data[i * 4 + 2] = Math.min(255, v + (i === 0 ? 16 : 0)); // crisp cool shadow tint
+      data[i * 4 + 3] = 255;
+    }
+    var tex = new THREE.DataTexture(data, w, 1, THREE.RGBAFormat);
+    tex.minFilter = THREE.NearestFilter;
+    tex.magFilter = THREE.NearestFilter;
+    tex.generateMipmaps = false;
+    tex.needsUpdate = true;
+    return tex;
+  }
+  var _toonRamp3 = null;
+  var _toonRamp4 = null;
+  function getToonRamp3() {
+    if (!_toonRamp3) _toonRamp3 = createToonGradientMap([92, 168, 238]);
+    return _toonRamp3;
+  }
+  function getToonRamp4() {
+    if (!_toonRamp4) _toonRamp4 = createToonGradientMap([78, 136, 194, 238]);
+    return _toonRamp4;
+  }
+
+  /* ---- Clean Stylized Cartoon Dressed Stone Blocks ---- */
   function createStoneTextures(baseRgb, mortarHex, mossHex, seed) {
     var size = 256;
     var col = makeCanvas(size, size);
@@ -56,49 +85,47 @@
     var bctx = bmp.getContext('2d');
     var rand = mulberry32(seed || 101);
 
-    ctx.fillStyle = mortarHex || '#7d7364';
+    ctx.fillStyle = mortarHex || '#27344f';
     ctx.fillRect(0, 0, size, size);
     bctx.fillStyle = '#555555';
     bctx.fillRect(0, 0, size, size);
 
-    var rows = 8;
+    var rows = 6;
     var rowH = size / rows;
     for (var r = 0; r < rows; r++) {
-      var cols = 4;
+      var cols = 3;
       var offset = (r % 2) * (size / cols / 2);
       for (var c = -1; c <= cols; c++) {
         var bx = c * (size / cols) + offset;
         var bw = size / cols;
-        var v = Math.floor((rand() - 0.5) * 34);
-        var red = Math.max(0, Math.min(255, baseRgb[0] + v));
-        var grn = Math.max(0, Math.min(255, baseRgb[1] + v));
-        var blu = Math.max(0, Math.min(255, baseRgb[2] + v));
+        var v = Math.floor((rand() - 0.5) * 20);
+        var red = Math.max(0, Math.min(255, baseRgb[0] + 18 + v));
+        var grn = Math.max(0, Math.min(255, baseRgb[1] + 18 + v));
+        var blu = Math.max(0, Math.min(255, baseRgb[2] + 16 + v));
 
-        var g = ctx.createLinearGradient(bx, r * rowH, bx, r * rowH + rowH);
-        g.addColorStop(0, 'rgb(' + Math.min(255, red + 18) + ',' + Math.min(255, grn + 16) + ',' + Math.min(255, blu + 12) + ')');
-        g.addColorStop(1, 'rgb(' + Math.max(0, red - 24) + ',' + Math.max(0, grn - 24) + ',' + Math.max(0, blu - 22) + ')');
-        ctx.fillStyle = g;
-        ctx.fillRect(bx + 1.5, r * rowH + 1.5, bw - 3, rowH - 3);
-
-        // Chiseled grain & weathered pits
-        for (var s = 0; s < 18; s++) {
-          ctx.fillStyle = rand() > 0.45 ? 'rgba(255,246,224,0.14)' : 'rgba(30,24,18,0.22)';
-          ctx.fillRect(bx + 3 + rand() * (bw - 8), r * rowH + 3 + rand() * (rowH - 8), 2 + rand() * 5, 2 + rand() * 3);
-        }
+        roundRectPath(ctx, bx + 3.5, r * rowH + 3.5, bw - 7, rowH - 7, 7);
+        ctx.fillStyle = 'rgb(' + red + ',' + grn + ',' + blu + ')';
+        ctx.fill();
+        // Crisp painted cartoon top-edge highlight band
+        ctx.fillStyle = 'rgba(255,255,255,0.28)';
+        ctx.fillRect(bx + 7, r * rowH + 6, bw - 14, 5);
+        // Clean lower cel shadow band
+        ctx.fillStyle = 'rgba(24,38,72,0.16)';
+        ctx.fillRect(bx + 6, r * rowH + rowH - 12, bw - 12, 6);
+        // Crisp dark-navy ink seam
+        ctx.strokeStyle = 'rgba(20,30,54,0.46)';
+        ctx.lineWidth = 2.6;
+        ctx.stroke();
 
         var bv = 170 + Math.floor(rand() * 68);
         bctx.fillStyle = 'rgb(' + bv + ',' + bv + ',' + bv + ')';
         bctx.fillRect(bx + 3, r * rowH + 3, bw - 6, rowH - 6);
-        bctx.strokeStyle = 'rgba(255,255,255,0.28)';
-        bctx.lineWidth = 1.2;
-        bctx.strokeRect(bx + 3.5, r * rowH + 3.5, bw - 7, rowH - 7);
       }
     }
 
-    // Bottom weathering AO + subtle moss/sand staining
-    var wg = ctx.createLinearGradient(0, size * 0.62, 0, size);
+    var wg = ctx.createLinearGradient(0, size * 0.72, 0, size);
     wg.addColorStop(0, 'rgba(0,0,0,0)');
-    wg.addColorStop(1, mossHex || 'rgba(36,48,26,0.42)');
+    wg.addColorStop(1, mossHex || 'rgba(22,38,68,0.24)');
     ctx.fillStyle = wg;
     ctx.fillRect(0, 0, size, size);
 
@@ -108,7 +135,7 @@
     };
   }
 
-  /* ---- Deep Scalloped Roof Tile Texture (High Contrast) ---- */
+  /* ---- Bold Playful Cartoon Scalloped Roof Tiles ---- */
   function createRoofTextures(baseHex, darkHex) {
     var size = 256;
     var col = makeCanvas(size, size);
@@ -122,8 +149,8 @@
     bctx.fillStyle = '#202020';
     bctx.fillRect(0, 0, size, size);
 
-    var rows = 12;
-    var cols = 12;
+    var rows = 8;
+    var cols = 8;
     var tw = size / cols;
     var th = size / rows;
     for (var r = -1; r < rows + 1; r++) {
@@ -131,7 +158,6 @@
       for (var c = -1; c < cols + 1; c++) {
         var cx = c * tw + off + tw * 0.5;
         var cy = r * th + th * 0.5;
-        var lum = 0.84 + rand() * 0.3;
 
         ctx.save();
         ctx.beginPath();
@@ -141,10 +167,11 @@
         ctx.closePath();
         ctx.fillStyle = baseHex;
         ctx.fill();
-        ctx.fillStyle = lum > 1 ? 'rgba(255,248,230,' + ((lum - 1) * 0.55) + ')' : 'rgba(10,6,4,' + ((1 - lum) * 0.8) + ')';
+        // Crisp bright cartoon shine pill across alternate tiles
+        ctx.fillStyle = rand() > 0.45 ? 'rgba(255,255,255,0.22)' : 'rgba(16,28,58,0.14)';
         ctx.fill();
-        ctx.strokeStyle = 'rgba(0,0,0,0.22)';
-        ctx.lineWidth = 1.0;
+        ctx.strokeStyle = 'rgba(18,28,54,0.48)';
+        ctx.lineWidth = 2.6;
         ctx.stroke();
         ctx.restore();
 
@@ -167,21 +194,322 @@
 
   /* ---- Terrain Micro-Detail Bump ---- */
   function createTerrainDetailTexture() {
-    var size = 256;
+    var size = 512;
     var c = makeCanvas(size, size);
     var ctx = c.getContext('2d');
     var rand = mulberry32(303);
     ctx.fillStyle = '#808080';
     ctx.fillRect(0, 0, size, size);
-    for (var i = 0; i < 9000; i++) {
+    // Multi-scale wrapped organic undulations (eliminates tiling seams & flat terrain look!)
+    for (var b = 0; b < 580; b++) {
+      var bx = rand() * size;
+      var by = rand() * size;
+      var br = 10 + rand() * 32;
+      var bv = rand() > 0.5 ? 172 : 84;
+      var alpha = 0.12 + rand() * 0.12;
+      for (var ox = -1; ox <= 1; ox++) {
+        for (var oy = -1; oy <= 1; oy++) {
+          var wx = bx + ox * size;
+          var wy = by + oy * size;
+          if (wx + br < 0 || wx - br > size || wy + br < 0 || wy - br > size) continue;
+          var bg = ctx.createRadialGradient(wx, wy, 1, wx, wy, br);
+          bg.addColorStop(0, 'rgba(' + bv + ',' + bv + ',' + bv + ',' + alpha + ')');
+          bg.addColorStop(1, 'rgba(128,128,128,0)');
+          ctx.fillStyle = bg;
+          ctx.beginPath();
+          ctx.arc(wx, wy, br, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    }
+    // Crisp pebbles, soil ridges & grass-blade micro relief
+    for (var i = 0; i < 22000; i++) {
       var x = rand() * size;
       var y = rand() * size;
-      var r = 0.8 + rand() * 2.2;
-      var v = 70 + Math.floor(rand() * 116);
+      var r = 0.7 + rand() * 2.8;
+      var v = 46 + Math.floor(rand() * 164);
       ctx.fillStyle = 'rgb(' + v + ',' + v + ',' + v + ')';
       ctx.fillRect(x, y, r, r);
     }
-    return makeTexture(c, 36, 32, false);
+    return makeTexture(c, 58, 44, false);
+  }
+
+  /* ---- High-Detail Stratified Alpine Rock & Cliff Albedo + Bump ---- */
+  function createRockStrataTextures(baseRgb, streakRgb, seed) {
+    var size = 512;
+    var col = makeCanvas(size, size);
+    var bmp = makeCanvas(size, size);
+    var ctx = col.getContext('2d');
+    var bctx = bmp.getContext('2d');
+    var rand = mulberry32(seed || 707);
+
+    ctx.fillStyle = 'rgb(' + baseRgb[0] + ',' + baseRgb[1] + ',' + baseRgb[2] + ')';
+    ctx.fillRect(0, 0, size, size);
+    bctx.fillStyle = '#808080';
+    bctx.fillRect(0, 0, size, size);
+
+    // Diagonal geological rock strata bands
+    for (var y = 0; y < size; y += 6) {
+      var lum = (rand() - 0.5) * 20;
+      var r = Math.max(0, Math.min(255, Math.round(baseRgb[0] + lum)));
+      var g = Math.max(0, Math.min(255, Math.round(baseRgb[1] + lum)));
+      var b = Math.max(0, Math.min(255, Math.round(baseRgb[2] + lum)));
+      var bh = 4 + Math.floor(rand() * 12);
+      ctx.fillStyle = 'rgba(' + r + ',' + g + ',' + b + ',0.42)';
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      for (var x = 0; x <= size; x += 32) {
+        var wave = Math.sin((x / size) * Math.PI * 2 + y * 0.04) * (4 + rand() * 5);
+        ctx.lineTo(x, y + wave);
+      }
+      ctx.lineTo(size, y + bh);
+      ctx.lineTo(0, y + bh);
+      ctx.closePath();
+      ctx.fill();
+
+      var bv = Math.max(88, Math.min(168, Math.round(128 + lum * 1.1)));
+      bctx.fillStyle = 'rgb(' + bv + ',' + bv + ',' + bv + ')';
+      bctx.fillRect(0, y, size, Math.max(2, bh - 1));
+    }
+
+    // Vertical erosion fractures & sharp craggy crevices
+    for (var f = 0; f < 72; f++) {
+      var fx = rand() * size;
+      var fy = rand() * size;
+      var len = 28 + rand() * 110;
+      ctx.strokeStyle = rand() > 0.42 ? 'rgba(24,30,38,0.16)' : 'rgba(' + streakRgb[0] + ',' + streakRgb[1] + ',' + streakRgb[2] + ',0.22)';
+      ctx.lineWidth = 0.9 + rand() * 1.8;
+      bctx.strokeStyle = rand() > 0.42 ? 'rgba(48,48,48,0.28)' : 'rgba(220,220,220,0.26)';
+      bctx.lineWidth = 1.0 + rand() * 1.9;
+      ctx.beginPath(); bctx.beginPath();
+      ctx.moveTo(fx, fy); bctx.moveTo(fx, fy);
+      var px = fx, py = fy;
+      for (var seg = 0; seg < 6; seg++) {
+        px += (rand() - 0.5) * 20;
+        py += len / 6;
+        ctx.lineTo(px, py);
+        bctx.lineTo(px, py);
+      }
+      ctx.stroke(); bctx.stroke();
+    }
+
+    // Micro-mineral speckle & lichen flecks
+    for (var s = 0; s < 9000; s++) {
+      var sx = rand() * size;
+      var sy = rand() * size;
+      var sz = 1 + rand() * 2.4;
+      var hi = rand() > 0.5;
+      ctx.fillStyle = hi ? 'rgba(255,250,240,0.08)' : 'rgba(18,22,28,0.09)';
+      ctx.fillRect(sx, sy, sz, sz);
+      var sbv = hi ? 195 : 65;
+      bctx.fillStyle = 'rgba(' + sbv + ',' + sbv + ',' + sbv + ',0.14)';
+      bctx.fillRect(sx, sy, sz, sz);
+    }
+
+    return {
+      map: makeTexture(col, 1.25, 1.05, true),
+      bumpMap: makeTexture(bmp, 1.25, 1.05, false),
+    };
+  }
+
+  /* ---- Rushing Cascading Waterfall Foam Streak Texture ---- */
+  function createWaterfallTexture() {
+    var w = 256, h = 512;
+    var c = makeCanvas(w, h);
+    var ctx = c.getContext('2d');
+    var rand = mulberry32(911);
+
+    // Crisp bright vibrant cartoon cyan-turquoise sheet
+    var bg = ctx.createLinearGradient(0, 0, w, 0);
+    bg.addColorStop(0, 'rgba(255,255,255,0.92)');
+    bg.addColorStop(0.08, 'rgba(56,214,255,0.96)');
+    bg.addColorStop(0.5, 'rgba(28,186,250,0.98)');
+    bg.addColorStop(0.92, 'rgba(56,214,255,0.96)');
+    bg.addColorStop(1, 'rgba(255,255,255,0.92)');
+    ctx.fillStyle = bg;
+    ctx.fillRect(0, 0, w, h);
+
+    // Bold crisp white rounded cartoon water streaks (wrapped along Y)
+    for (var i = 0; i < 72; i++) {
+      var x = rand() * w;
+      var y = rand() * h;
+      var len = 56 + rand() * 160;
+      var lw = 6 + rand() * 12;
+      var bright = rand() > 0.3;
+      var col = bright ? 'rgba(255,255,255,0.92)' : 'rgba(176,245,255,0.78)';
+      for (var oy = -1; oy <= 1; oy++) {
+        var sy = y + oy * h;
+        if (sy > h || sy + len < 0) continue;
+        roundRectPath(ctx, x - lw * 0.5, sy, lw, len, lw * 0.5);
+        ctx.fillStyle = col;
+        ctx.fill();
+      }
+    }
+    return makeTexture(c, 1, 2, true);
+  }
+
+  /* ---- Soft Volumetric 3D Cloud Puff Texture ---- */
+  function createCloudPuffTexture() {
+    var size = 256;
+    var c = makeCanvas(size, size);
+    var ctx = c.getContext('2d');
+    var puffs = [
+      { x: 128, y: 132, r: 96, a: 0.78 },
+      { x: 86, y: 138, r: 64, a: 0.62 },
+      { x: 170, y: 136, r: 68, a: 0.64 },
+      { x: 126, y: 98, r: 68, a: 0.72 },
+      { x: 150, y: 108, r: 54, a: 0.55 },
+      { x: 96, y: 108, r: 52, a: 0.52 },
+    ];
+    for (var i = 0; i < puffs.length; i++) {
+      var p = puffs[i];
+      var g = ctx.createRadialGradient(p.x, p.y - p.r * 0.14, 4, p.x, p.y, p.r);
+      g.addColorStop(0, 'rgba(255,255,255,' + p.a + ')');
+      g.addColorStop(0.55, 'rgba(244,249,255,' + (p.a * 0.48) + ')');
+      g.addColorStop(1, 'rgba(220,235,252,0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, size, size);
+    }
+    var tex = new THREE.CanvasTexture(c);
+    if ('SRGBColorSpace' in THREE) tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  /* ---- Soft Waterfall Spray Mist Texture ---- */
+  function createMistTexture() {
+    var size = 128;
+    var c = makeCanvas(size, size);
+    var ctx = c.getContext('2d');
+    var g = ctx.createRadialGradient(64, 64, 4, 64, 64, 60);
+    g.addColorStop(0, 'rgba(242,252,255,0.75)');
+    g.addColorStop(0.45, 'rgba(210,242,252,0.36)');
+    g.addColorStop(1, 'rgba(180,228,248,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, size, size);
+    var tex = new THREE.CanvasTexture(c);
+    if ('SRGBColorSpace' in THREE) tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  /* ---- Soft Ground Contact Shadow Disc for Trees, Rocks & Props ---- */
+  function createContactShadowTexture() {
+    var size = 128;
+    var c = makeCanvas(size, size);
+    var ctx = c.getContext('2d');
+    var g = ctx.createRadialGradient(size / 2, size / 2, size * 0.08, size / 2, size / 2, size * 0.49);
+    g.addColorStop(0, 'rgba(34, 54, 64, 0.44)');
+    g.addColorStop(0.45, 'rgba(42, 62, 72, 0.24)');
+    g.addColorStop(0.78, 'rgba(48, 68, 78, 0.08)');
+    g.addColorStop(1, 'rgba(48, 68, 78, 0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, size, size);
+    var tex = new THREE.CanvasTexture(c);
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  /* ---- Soft Organic Warm Dust Puff Texture (Movement Trails) ---- */
+  function createDustTexture() {
+    var size = 128;
+    var c = makeCanvas(size, size);
+    var ctx = c.getContext('2d');
+    var puffs = [
+      { x: 64, y: 64, r: 44, a: 0.72 },
+      { x: 46, y: 58, r: 30, a: 0.5 },
+      { x: 82, y: 62, r: 28, a: 0.48 },
+      { x: 60, y: 46, r: 26, a: 0.42 },
+    ];
+    for (var i = 0; i < puffs.length; i++) {
+      var p = puffs[i];
+      var g = ctx.createRadialGradient(p.x, p.y, 2, p.x, p.y, p.r);
+      g.addColorStop(0, 'rgba(255, 242, 212, ' + p.a + ')');
+      g.addColorStop(0.5, 'rgba(222, 198, 152, ' + (p.a * 0.5) + ')');
+      g.addColorStop(1, 'rgba(186, 158, 114, 0)');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, size, size);
+    }
+    var tex = new THREE.CanvasTexture(c);
+    if ('SRGBColorSpace' in THREE) tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  /* ---- Crisp 4-Point Blazing Spark Star Texture (Clash / Capture / Upgrade) ---- */
+  function createSparkStarTexture() {
+    var size = 128;
+    var c = makeCanvas(size, size);
+    var ctx = c.getContext('2d');
+    var cx = size / 2, cy = size / 2;
+    var core = ctx.createRadialGradient(cx, cy, 0, cx, cy, size * 0.44);
+    core.addColorStop(0, 'rgba(255,255,255,1)');
+    core.addColorStop(0.22, 'rgba(255,244,195,0.88)');
+    core.addColorStop(0.52, 'rgba(255,190,72,0.32)');
+    core.addColorStop(1, 'rgba(255,140,20,0)');
+    ctx.fillStyle = core;
+    ctx.fillRect(0, 0, size, size);
+
+    ctx.save();
+    ctx.translate(cx, cy);
+    for (var i = 0; i < 4; i++) {
+      ctx.rotate(Math.PI / 2);
+      var rg = ctx.createLinearGradient(0, 0, 0, -size * 0.48);
+      rg.addColorStop(0, 'rgba(255,255,255,0.95)');
+      rg.addColorStop(0.45, 'rgba(255,232,150,0.48)');
+      rg.addColorStop(1, 'rgba(255,200,80,0)');
+      ctx.fillStyle = rg;
+      ctx.beginPath();
+      ctx.moveTo(-4.5, 0);
+      ctx.quadraticCurveTo(-1.2, -size * 0.18, 0, -size * 0.48);
+      ctx.quadraticCurveTo(1.2, -size * 0.18, 4.5, 0);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    var tex = new THREE.CanvasTexture(c);
+    if ('SRGBColorSpace' in THREE) tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  /* ---- Smooth Concentric Shockwave Ring Texture ---- */
+  function createShockwaveRingTexture() {
+    var size = 256;
+    var c = makeCanvas(size, size);
+    var ctx = c.getContext('2d');
+    var g = ctx.createRadialGradient(size / 2, size / 2, size * 0.18, size / 2, size / 2, size * 0.5);
+    g.addColorStop(0, 'rgba(255,255,255,0)');
+    g.addColorStop(0.46, 'rgba(255,255,255,0.12)');
+    g.addColorStop(0.7, 'rgba(255,255,255,0.95)');
+    g.addColorStop(0.84, 'rgba(255,255,255,0.45)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, size, size);
+    var tex = new THREE.CanvasTexture(c);
+    if ('SRGBColorSpace' in THREE) tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  /* ---- Soft Additive Castle Aura Halo Disc Texture ---- */
+  function createCastleHaloTexture() {
+    var size = 256;
+    var c = makeCanvas(size, size);
+    var ctx = c.getContext('2d');
+    var g = ctx.createRadialGradient(size / 2, size / 2, size * 0.08, size / 2, size / 2, size * 0.49);
+    g.addColorStop(0, 'rgba(255,255,255,0.72)');
+    g.addColorStop(0.38, 'rgba(255,255,255,0.34)');
+    g.addColorStop(0.68, 'rgba(255,255,255,0.16)');
+    g.addColorStop(0.84, 'rgba(255,255,255,0.32)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, size, size);
+    var tex = new THREE.CanvasTexture(c);
+    if ('SRGBColorSpace' in THREE) tex.colorSpace = THREE.SRGBColorSpace;
+    tex.needsUpdate = true;
+    return tex;
   }
 
   /* ---- Glowing Soft Sprites (Sparks, Fire, Smoke, Light Beam) ---- */
@@ -316,18 +644,21 @@
       roundRectPath(ctx, 26, 14, w - 52, 48, 24);
       var bg = ctx.createLinearGradient(0, 14, 0, 62);
       if (scouted && !isPlayer) {
-        // Crisp bright revealed scouting pill right beside enemy flag!
-        bg.addColorStop(0, '#eef7ff');
-        bg.addColorStop(1, '#d2e6f7');
+        bg.addColorStop(0, '#ffffff');
+        bg.addColorStop(1, '#cfe9ff');
       } else {
-        bg.addColorStop(0, 'rgba(10, 18, 32, 0.94)');
-        bg.addColorStop(1, 'rgba(5, 10, 19, 0.97)');
+        bg.addColorStop(0, '#1f3666');
+        bg.addColorStop(1, '#132242');
       }
       ctx.fillStyle = bg;
       ctx.fill();
 
-      ctx.lineWidth = selected ? 4.5 : 3;
-      ctx.strokeStyle = selected ? '#ffe27a' : targetable ? '#ff4747' : (scouted && !isPlayer ? '#38a6ff' : color);
+      // Chunky bold cartoon outer ink border + inner colored rim!
+      ctx.lineWidth = selected ? 6.5 : 5;
+      ctx.strokeStyle = '#121a30';
+      ctx.stroke();
+      ctx.lineWidth = selected ? 3.5 : 2.6;
+      ctx.strokeStyle = selected ? '#ffe45e' : targetable ? '#ff4757' : (scouted && !isPlayer ? '#38b2ff' : color);
       ctx.stroke();
 
       // Crest icon
@@ -437,11 +768,18 @@
     function draw(count, colorHex, isBoosted) {
       ctx.clearRect(0, 0, w, h);
       roundRectPath(ctx, 12, 8, w - 24, h - 16, 18);
-      ctx.fillStyle = colorHex || '#2b7fff';
+      var bg = ctx.createLinearGradient(0, 8, 0, h - 8);
+      bg.addColorStop(0, colorHex || '#3b9eff');
+      bg.addColorStop(1, '#0d2244');
+      ctx.fillStyle = bg;
       ctx.fill();
       ctx.lineWidth = isBoosted ? 4.5 : 2.5;
       ctx.strokeStyle = isBoosted ? '#ffe066' : 'rgba(255,255,255,0.92)';
       ctx.stroke();
+      // Subtle upper specular sheen
+      roundRectPath(ctx, 15, 10, w - 30, (h - 20) * 0.42, 12);
+      ctx.fillStyle = 'rgba(255,255,255,0.18)';
+      ctx.fill();
       ctx.font = '900 24px "Cairo", "Segoe UI", system-ui, sans-serif';
       ctx.textAlign = 'center';
       ctx.textBaseline = 'middle';
@@ -496,50 +834,27 @@
     return { texture: tex, draw: draw, dispose: function () { tex.dispose(); } };
   }
 
-  /* ---- Sequential Animated White Directional Chevron Texture (▸ ▸ ▸) ---- */
-  function createChevronTexture() {
-    var w = 64, h = 128;
-    var c = makeCanvas(w, h);
-    var ctx = c.getContext('2d');
-    ctx.clearRect(0, 0, w, h);
-
-    // Hairline center thread proportional to soldier scale
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.96)';
-    ctx.fillRect(24, 0, 16, h);
-
-    for (var i = 0; i < 2; i++) {
-      var y = i * 64 + 32;
-      ctx.save();
-      ctx.strokeStyle = 'rgba(255, 255, 255, 1)';
-      ctx.lineWidth = 6;
-      ctx.lineCap = 'round';
-      ctx.lineJoin = 'round';
-      ctx.beginPath();
-      ctx.moveTo(16, y + 13);
-      ctx.lineTo(32, y - 11);
-      ctx.lineTo(48, y + 13);
-      ctx.stroke();
-      ctx.restore();
-    }
-
-    var tex = new THREE.CanvasTexture(c);
-    tex.wrapS = THREE.ClampToEdgeWrapping;
-    tex.wrapT = THREE.RepeatWrapping;
-    if ('SRGBColorSpace' in THREE) tex.colorSpace = THREE.SRGBColorSpace;
-    tex.needsUpdate = true;
-    return tex;
-  }
-
   global.TextureFactory = {
+    createToonGradientMap: createToonGradientMap,
+    getToonRamp3: getToonRamp3,
+    getToonRamp4: getToonRamp4,
     createStoneTextures: createStoneTextures,
     createRoofTextures: createRoofTextures,
     createTerrainDetailTexture: createTerrainDetailTexture,
+    createRockStrataTextures: createRockStrataTextures,
+    createWaterfallTexture: createWaterfallTexture,
+    createCloudPuffTexture: createCloudPuffTexture,
+    createMistTexture: createMistTexture,
+    createContactShadowTexture: createContactShadowTexture,
+    createDustTexture: createDustTexture,
+    createSparkStarTexture: createSparkStarTexture,
+    createShockwaveRingTexture: createShockwaveRingTexture,
+    createCastleHaloTexture: createCastleHaloTexture,
     createGlowSprite: createGlowSprite,
     createCobbleTexture: createCobbleTexture,
     createBannerTexture: createBannerTexture,
     createBadgeRenderer: createBadgeRenderer,
     createArmyBadgeRenderer: createArmyBadgeRenderer,
     createTimerBadgeRenderer: createTimerBadgeRenderer,
-    createChevronTexture: createChevronTexture,
   };
 })(window);

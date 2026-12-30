@@ -1,15 +1,15 @@
 /* =====================================================================
-   عرش الحصون — Equipment, 4 Loadouts & Skill Tree
+   عرش الحصون — Equipment & 4 Loadouts
    100% Original Strategy Meta-Progression Module (Arabic RTL)
    ===================================================================== */
 (function (global) {
   'use strict';
 
   var RARITY = {
-    uncommon:  { key: 'uncommon',  label: 'غير شائع', color: '#2ecc71', bg: 'rgba(46,204,113,0.16)', mult: 1.0 },
-    rare:      { key: 'rare',      label: 'نادر',     color: '#3498db', bg: 'rgba(52,152,219,0.18)', mult: 1.45 },
-    epic:      { key: 'epic',      label: 'ملحمي',    color: '#9b59b6', bg: 'rgba(155,89,182,0.20)', mult: 2.0 },
-    legendary: { key: 'legendary', label: 'أسطوري',   color: '#f5b82e', bg: 'rgba(245,184,46,0.22)', mult: 2.8 },
+    uncommon:  { key: 'uncommon',  label: 'غير شائع', color: '#34d399', bg: 'linear-gradient(155deg, rgba(16,185,129,0.34) 0%, rgba(8,47,36,0.92) 100%)', mult: 1.0 },
+    rare:      { key: 'rare',      label: 'نادر',     color: '#38bdf8', bg: 'linear-gradient(155deg, rgba(56,189,248,0.36) 0%, rgba(10,36,74,0.94) 100%)', mult: 1.45 },
+    epic:      { key: 'epic',      label: 'ملحمي',    color: '#c084fc', bg: 'linear-gradient(155deg, rgba(168,85,247,0.42) 0%, rgba(39,14,68,0.94) 100%)', mult: 2.0 },
+    legendary: { key: 'legendary', label: 'أسطوري',   color: '#fbbf24', bg: 'linear-gradient(155deg, rgba(251,191,36,0.44) 0%, rgba(69,36,6,0.95) 100%)', mult: 2.8 },
   };
 
   var SLOTS = [
@@ -64,25 +64,6 @@
     { id: 'speed',      label: 'سرعة',  icon: '⚡', color: '#f59e0b' },
   ];
 
-  // Visual 4-Branch Skill Tree (12 tactical nodes)
-  var SKILL_NODES = [
-    { id: 'atk1', branch: 'atk', tier: 1, name: 'حدّ السيوف',    desc: '+10% هجوم', cost: 40,  bonus: { atk: 10 } },
-    { id: 'atk2', branch: 'atk', tier: 2, name: 'تشكيل الهجوم',  desc: '+15% هجوم', cost: 90,  req: 'atk1', bonus: { atk: 15 } },
-    { id: 'atk3', branch: 'atk', tier: 3, name: 'سحق الأسوار',   desc: '+25% هجوم', cost: 165, req: 'atk2', bonus: { atk: 25 } },
-
-    { id: 'def1', branch: 'def', tier: 1, name: 'متاريس حجرية',  desc: '+10% دفاع', cost: 40,  bonus: { def: 10 } },
-    { id: 'def2', branch: 'def', tier: 2, name: 'أبراج الرماة',  desc: '+16% دفاع', cost: 90,  req: 'def1', bonus: { def: 16 } },
-    { id: 'def3', branch: 'def', tier: 3, name: 'الحصن الأسطوري',desc: '+26% دفاع', cost: 165, req: 'def2', bonus: { def: 26 } },
-
-    { id: 'gen1', branch: 'gen', tier: 1, name: 'سجلات التجنيد', desc: '+10% إنتاج', cost: 40,  bonus: { gen: 10 } },
-    { id: 'gen2', branch: 'gen', tier: 2, name: 'ثكنات موسّعة',  desc: '+16% إنتاج', cost: 90,  req: 'gen1', bonus: { gen: 16 } },
-    { id: 'gen3', branch: 'gen', tier: 3, name: 'نهضة المملكة',  desc: '+26% إنتاج', cost: 165, req: 'gen2', bonus: { gen: 26 } },
-
-    { id: 'spd1', branch: 'spd', tier: 1, name: 'خيل سريعة',     desc: '+10% سرعة', cost: 40,  bonus: { spd: 10 } },
-    { id: 'spd2', branch: 'spd', tier: 2, name: 'طرق معبّدة',    desc: '+16% سرعة', cost: 90,  req: 'spd1', bonus: { spd: 16 } },
-    { id: 'spd3', branch: 'spd', tier: 3, name: 'زحف البرق',     desc: '+25% سرعة', cost: 165, req: 'spd2', bonus: { spd: 25 } },
-  ];
-
   // 4 Selectable Castle Visual Themes
   var CASTLE_THEMES = [
     { id: 'royal',    name: 'الملكي الأزرق', color: '#1e5fd6', stone: '#c6baa2' },
@@ -108,7 +89,6 @@
       activeLoadout: 'attack',
       ownedGear: owned, // id -> upgrade level (1..5)
       loadouts: loadouts,
-      skills: {},        // nodeId -> true
       castleTheme: 'royal',
     };
   }
@@ -134,11 +114,19 @@
     return { gems: gems, gold: gold, maxed: false };
   }
 
+  var GEM_DROP_CHANCE = 0.40;
+
   function gemsForCapture(castleType, prevOwner, castleLevel) {
     var isEnemy = prevOwner > 1; // owned by an AI kingdom
     var base = castleType === 3 ? 15 : castleType === 2 ? (isEnemy ? 8 : 5) : castleType === 1 ? (isEnemy ? 4 : 2) : (isEnemy ? 2 : 1);
     var lvBonus = castleLevel >= 5 ? Math.floor(castleLevel / 5) : 0;
     return base + lvBonus;
+  }
+
+  function rollCaptureGems(castleType, prevOwner, castleLevel, rng) {
+    var r = typeof rng === 'function' ? rng() : Math.random();
+    if (r >= GEM_DROP_CHANCE) return 0;
+    return gemsForCapture(castleType, prevOwner, castleLevel);
   }
 
   function computeBonuses(meta, baseUpgrades) {
@@ -162,15 +150,6 @@
       tot.def += g.def * mult;
       tot.gen += g.gen * mult;
       tot.spd += g.spd * mult;
-    });
-
-    // Unlocked Skill Tree Nodes
-    SKILL_NODES.forEach(function (n) {
-      if (!meta.skills[n.id]) return;
-      if (n.bonus.atk) tot.atk += n.bonus.atk;
-      if (n.bonus.def) tot.def += n.bonus.def;
-      if (n.bonus.gen) tot.gen += n.bonus.gen;
-      if (n.bonus.spd) tot.spd += n.bonus.spd;
     });
 
     return {
@@ -220,7 +199,50 @@
   }
 
   // Castle wall defense scales strictly with castle level (1..200) — uncapped!
-  var BASE_DEFENSE_PCT_PER_LV = 15;
+  // v3.13.0: Inherent Castle Wall Defense (even with 0 garrison troops!)
+  // Level 1 = 70 soldiers, compounding +30% each level up to Level 200.
+  var BASE_WALL_DEFENSE = 70;
+  var BASE_DEFENSE_PCT_PER_LV = 30;
+  function baseWallDefense(level) {
+    var lv = Math.max(1, Math.min(MAX_CASTLE_LEVEL, Math.floor(level || 1)));
+    return Math.round(BASE_WALL_DEFENSE * Math.pow(LEVEL_GROWTH_MULT, lv - 1));
+  }
+
+  function totalCastleDefense(level, troops, defGearBonusPct) {
+    var wall = baseWallDefense(level);
+    var garrisonMult = 1 + (defGearBonusPct || 0) / 100;
+    return wall + Math.max(0, troops || 0) * garrisonMult;
+  }
+
+  function resolveCastleCombat(atkCount, atkMult, defLevel, defTroops, defGearBonusPct) {
+    var safeAtkMult = Math.max(0.01, atkMult || 1);
+    var garrisonMult = 1 + (defGearBonusPct || 0) / 100;
+    var wall = baseWallDefense(defLevel);
+    var garrisonDef = Math.max(0, defTroops || 0) * garrisonMult;
+    var defense = wall + garrisonDef;
+    var power = Math.max(0, atkCount || 0) * safeAtkMult;
+    if (power >= defense) {
+      return {
+        captured: true,
+        power: power,
+        defense: defense,
+        wallDefense: wall,
+        remainingTroops: Math.max(1, Math.round((power - defense) / safeAtkMult)),
+      };
+    }
+    var remDef = defense - power;
+    var remGarrison = remDef >= garrisonDef
+      ? Math.max(0, defTroops || 0)
+      : Math.max(0, Math.ceil(remDef / garrisonMult));
+    return {
+      captured: false,
+      power: power,
+      defense: defense,
+      wallDefense: wall,
+      remainingTroops: remGarrison,
+    };
+  }
+
   function castleDefenseBonusPct(level) {
     var lv = Math.max(1, Math.min(MAX_CASTLE_LEVEL, Math.floor(level || 1)));
     return (lv - 1) * BASE_DEFENSE_PCT_PER_LV;
@@ -228,6 +250,25 @@
 
   function castleDefenseMult(level) {
     return 1 + castleDefenseBonusPct(level) / 100;
+  }
+
+  /* ---- v3.12.0 Equal Base Size (Matching Sub-Castles) + Step Growth Every 10 Levels (1..200) ---- */
+  var BASE_CASTLE_SCALE = 0.72;
+  var BASE_CASTLE_FOOT_R = 2.5;
+  var BASE_BADGE_LIFT = 4.65;
+  var GROWTH_STEP_PER_TIER = 0.045; // L1-9=1.00x, L10=1.045x, L50=1.225x, L100=1.45x, L200=1.90x
+
+  function castleSizeTier(level) {
+    var lv = Math.max(1, Math.min(MAX_CASTLE_LEVEL, Math.floor(level || 1)));
+    return Math.floor(lv / 10);
+  }
+
+  function castleGrowthMult(level) {
+    return 1 + castleSizeTier(level) * GROWTH_STEP_PER_TIER;
+  }
+
+  function castleVisualScale(level) {
+    return BASE_CASTLE_SCALE * castleGrowthMult(level);
   }
 
   function formatCompact(num, allowCommaUnder10k) {
@@ -256,22 +297,331 @@
     return formatCompact(num, false);
   }
 
+  /* =====================================================================
+     Guilds (Local + AI Kingdoms), Power Ranking & 30-Day Season System
+     ===================================================================== */
+  var GUILD_STORAGE_KEY = 'arsh_guild_state_v1';
+  var SEASON_STORAGE_KEY = 'arsh_season_state_v1';
+  var SEASON_DURATION_MS = 30 * 24 * 60 * 60 * 1000;
+
+  var GUILD_EMBLEMS = ['🛡️', '👑', '⚔️', '🌙', '⭐', '🏰'];
+  var GUILD_COLORS = ['#2570e8', '#e53935', '#18a86b', '#eb9c17', '#9b51e0', '#0ea5e9'];
+
+  var AI_GUILDS_DEF = [
+    {
+      id: 'ai_storm',
+      name: 'حلف العاصفة',
+      tag: 'عاصف',
+      emblem: '⚔️',
+      color: '#e53935',
+      motto: 'تحالف قلاع النار والحديد ضد الغزاة',
+      privacy: 'open',
+      isAI: true,
+      members: [2, 6],
+    },
+    {
+      id: 'ai_gold',
+      name: 'مجلس الذهب',
+      tag: 'ذهب',
+      emblem: '👑',
+      color: '#eb9c17',
+      motto: 'اتحاد ممالك التجارة والزمرد والأرجوان',
+      privacy: 'open',
+      isAI: true,
+      members: [3, 4, 5],
+    },
+  ];
+
+  function defaultGuildState() {
+    return { playerGuild: null, joinedAiGuildId: null };
+  }
+
+  function loadGuildState() {
+    try {
+      var raw = global.localStorage.getItem(GUILD_STORAGE_KEY);
+      if (!raw) return defaultGuildState();
+      var parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== 'object') return defaultGuildState();
+      var pg = parsed.playerGuild || null;
+      if (pg) {
+        pg = {
+          id: typeof pg.id === 'string' && pg.id ? pg.id : 'pg_1',
+          name: String(pg.name || '').trim().slice(0, 22),
+          tag: String(pg.tag || '').trim().slice(0, 4),
+          emblem: GUILD_EMBLEMS.indexOf(pg.emblem) >= 0 ? pg.emblem : GUILD_EMBLEMS[0],
+          color: GUILD_COLORS.indexOf(pg.color) >= 0 ? pg.color : GUILD_COLORS[0],
+          motto: String(pg.motto || '').trim().slice(0, 60),
+          privacy: pg.privacy === 'invite' ? 'invite' : 'open',
+          members: Array.isArray(pg.members)
+            ? pg.members.filter(function (m, idx, arr) {
+                return (m === 1 || (m >= 2 && m <= 6)) && arr.indexOf(m) === idx;
+              })
+            : [1],
+        };
+        if (pg.members.indexOf(1) === -1) pg.members.unshift(1);
+        if (!pg.name || !pg.tag) pg = null;
+      }
+      var joined = typeof parsed.joinedAiGuildId === 'string' ? parsed.joinedAiGuildId : null;
+      if (pg) joined = null;
+      if (joined && !AI_GUILDS_DEF.some(function (a) { return a.id === joined; })) joined = null;
+      return { playerGuild: pg, joinedAiGuildId: joined };
+    } catch (e) {
+      return defaultGuildState();
+    }
+  }
+
+  function saveGuildState(st) {
+    try {
+      global.localStorage.setItem(GUILD_STORAGE_KEY, JSON.stringify(st));
+    } catch (e) {}
+  }
+
+  function getActivePlayerGuild(guildState) {
+    if (!guildState) return null;
+    if (guildState.playerGuild) return guildState.playerGuild;
+    if (guildState.joinedAiGuildId) {
+      return AI_GUILDS_DEF.find(function (a) { return a.id === guildState.joinedAiGuildId; }) || null;
+    }
+    return null;
+  }
+
+  function getPlayerGuildTag(guildState) {
+    var g = getActivePlayerGuild(guildState);
+    return g && g.tag ? g.tag : '';
+  }
+
+  function createFreshSeason(seasonNumber, nowMs, history) {
+    var start = typeof nowMs === 'number' && isFinite(nowMs) ? nowMs : Date.now();
+    return {
+      seasonNumber: Math.max(1, Math.floor(seasonNumber || 1)),
+      startedAt: start,
+      endsAt: start + SEASON_DURATION_MS,
+      history: Array.isArray(history) ? history.slice(0, 20) : [],
+    };
+  }
+
+  function loadSeasonState() {
+    try {
+      var raw = global.localStorage.getItem(SEASON_STORAGE_KEY);
+      if (!raw) {
+        var fresh = createFreshSeason(1, Date.now(), []);
+        saveSeasonState(fresh);
+        return fresh;
+      }
+      var p = JSON.parse(raw);
+      if (!p || typeof p !== 'object' || typeof p.endsAt !== 'number' || !isFinite(p.endsAt)) {
+        var reset = createFreshSeason(1, Date.now(), []);
+        saveSeasonState(reset);
+        return reset;
+      }
+      return {
+        seasonNumber: Math.max(1, Math.floor(Number(p.seasonNumber) || 1)),
+        startedAt: Number(p.startedAt) || (p.endsAt - SEASON_DURATION_MS),
+        endsAt: Number(p.endsAt),
+        history: Array.isArray(p.history) ? p.history.slice(0, 20) : [],
+      };
+    } catch (e) {
+      return createFreshSeason(1, Date.now(), []);
+    }
+  }
+
+  function saveSeasonState(st) {
+    try {
+      global.localStorage.setItem(SEASON_STORAGE_KEY, JSON.stringify(st));
+    } catch (e) {}
+  }
+
+  function formatSeasonRemaining(remMs) {
+    var ms = Math.max(0, Number(remMs) || 0);
+    var totalMin = Math.floor(ms / 60000);
+    var days = Math.floor(totalMin / 1440);
+    var hours = Math.floor((totalMin % 1440) / 60);
+    var mins = totalMin % 60;
+    if (days > 0) return days + ' ي ' + hours + ' س ' + mins + ' د';
+    if (hours > 0) return hours + ' س ' + mins + ' د';
+    return mins + ' د';
+  }
+
+  function formatSeasonDate(ts) {
+    try {
+      var d = new Date(ts);
+      return d.getFullYear() + '/' + String(d.getMonth() + 1).padStart(2, '0') + '/' + String(d.getDate()).padStart(2, '0');
+    } catch (e) {
+      return '';
+    }
+  }
+
+  /* Transparent live Power formula:
+     castles * 100 + levelSum * 50 + floor(troops) * 5 + gearBonus * 10 */
+  function computeKingdomPower(castles, levelSum, troops, gearBonusSum) {
+    return Math.max(0,
+      Math.floor(castles || 0) * 100 +
+      Math.floor(levelSum || 0) * 50 +
+      Math.floor(troops || 0) * 5 +
+      Math.round((gearBonusSum || 0) * 10)
+    );
+  }
+
+  function buildGuildList(guildState) {
+    var recruitedByPlayer = {};
+    var pg = guildState && guildState.playerGuild ? guildState.playerGuild : null;
+    if (pg) {
+      pg.members.forEach(function (m) {
+        if (m >= 2 && m <= 6) recruitedByPlayer[m] = true;
+      });
+    }
+    var list = [];
+    if (pg) {
+      list.push({
+        id: pg.id,
+        name: pg.name,
+        tag: pg.tag,
+        emblem: pg.emblem,
+        color: pg.color,
+        motto: pg.motto,
+        privacy: pg.privacy,
+        isPlayerGuild: true,
+        isAI: false,
+        members: pg.members.slice(),
+      });
+    }
+    var joinedId = !pg && guildState ? guildState.joinedAiGuildId : null;
+    AI_GUILDS_DEF.forEach(function (def) {
+      var mems = def.members.filter(function (m) { return !recruitedByPlayer[m]; });
+      if (joinedId === def.id && mems.indexOf(1) === -1) mems.unshift(1);
+      list.push({
+        id: def.id,
+        name: def.name,
+        tag: def.tag,
+        emblem: def.emblem,
+        color: def.color,
+        motto: def.motto,
+        privacy: def.privacy,
+        isPlayerGuild: false,
+        isJoinedByPlayer: joinedId === def.id,
+        isAI: true,
+        members: mems,
+      });
+    });
+    return list;
+  }
+
+  function buildPowerRankings(continent, factions, gearBonusSum, guildState) {
+    var castles = [0, 0, 0, 0, 0, 0, 0];
+    var levelSum = [0, 0, 0, 0, 0, 0, 0];
+    var troops = [0, 0, 0, 0, 0, 0, 0];
+    var n = continent.count;
+    for (var i = 0; i < n; i++) {
+      var o = continent.owner[i];
+      if (o >= 1 && o <= 6) {
+        castles[o]++;
+        levelSum[o] += continent.level[i];
+        troops[o] += continent.troops[i];
+      }
+    }
+    var allGuilds = buildGuildList(guildState);
+    var guildByKingdom = {};
+    allGuilds.forEach(function (g) {
+      g.members.forEach(function (m) {
+        if (!guildByKingdom[m]) guildByKingdom[m] = g;
+      });
+    });
+
+    var kingdoms = [];
+    for (var fid = 1; fid <= 6; fid++) {
+      var f = factions[fid];
+      var g = guildByKingdom[fid] || null;
+      var gb = fid === 1 ? (gearBonusSum || 0) : 0;
+      var pwr = computeKingdomPower(castles[fid], levelSum[fid], troops[fid], gb);
+      kingdoms.push({
+        fid: fid,
+        name: f ? f.name : ('مملكة ' + fid),
+        color: f ? f.color : '#888',
+        isPlayer: fid === 1,
+        isAI: fid !== 1,
+        guildTag: g ? g.tag : '',
+        guildColor: g ? g.color : '',
+        castles: castles[fid],
+        levelSum: levelSum[fid],
+        troops: Math.floor(troops[fid]),
+        gearBonus: Math.round(gb),
+        power: pwr,
+      });
+    }
+    kingdoms.sort(function (a, b) {
+      return b.power - a.power || b.castles - a.castles || b.troops - a.troops || a.fid - b.fid;
+    });
+    var byFid = {};
+    kingdoms.forEach(function (k, idx) {
+      k.rank = idx + 1;
+      byFid[k.fid] = k;
+    });
+
+    var guilds = allGuilds.map(function (g) {
+      var totalPwr = 0, totalCastles = 0, totalTroops = 0;
+      g.members.forEach(function (m) {
+        var km = byFid[m];
+        if (km) {
+          totalPwr += km.power;
+          totalCastles += km.castles;
+          totalTroops += km.troops;
+        }
+      });
+      return {
+        id: g.id,
+        name: g.name,
+        tag: g.tag,
+        emblem: g.emblem,
+        color: g.color,
+        motto: g.motto,
+        privacy: g.privacy,
+        isPlayerGuild: !!g.isPlayerGuild,
+        isJoinedByPlayer: !!g.isJoinedByPlayer,
+        isAI: !!g.isAI,
+        members: g.members.slice(),
+        memberCount: g.members.length,
+        castles: totalCastles,
+        troops: totalTroops,
+        power: totalPwr,
+      };
+    });
+    guilds.sort(function (a, b) {
+      return b.power - a.power || b.castles - a.castles || b.memberCount - a.memberCount;
+    });
+    guilds.forEach(function (g, idx) { g.rank = idx + 1; });
+
+    return {
+      kingdoms: kingdoms,
+      guilds: guilds,
+      playerKingdom: byFid[1] || null,
+      recruitedMap: guildByKingdom,
+    };
+  }
+
   global.KingdomSystems = {
     RARITY: RARITY,
     SLOTS: SLOTS,
     GEAR_CATALOG: GEAR_CATALOG,
     LOADOUT_META: LOADOUT_META,
-    SKILL_NODES: SKILL_NODES,
     CASTLE_THEMES: CASTLE_THEMES,
     MAX_CASTLE_LEVEL: MAX_CASTLE_LEVEL,
     MAX_GEAR_LEVEL: MAX_GEAR_LEVEL,
+    GEM_DROP_CHANCE: GEM_DROP_CHANCE,
     gearUpgradeCost: gearUpgradeCost,
     gemsForCapture: gemsForCapture,
+    rollCaptureGems: rollCaptureGems,
     BASE_UPGRADE_COST: BASE_UPGRADE_COST,
     BASE_GOLD_PER_TICK: BASE_GOLD_PER_TICK,
     BASE_TROOP_PER_MIN: BASE_TROOP_PER_MIN,
     BASE_DEFENSE_PCT_PER_LV: BASE_DEFENSE_PCT_PER_LV,
     LEVEL_GROWTH_MULT: LEVEL_GROWTH_MULT,
+    BASE_CASTLE_SCALE: BASE_CASTLE_SCALE,
+    BASE_CASTLE_FOOT_R: BASE_CASTLE_FOOT_R,
+    BASE_BADGE_LIFT: BASE_BADGE_LIFT,
+    GROWTH_STEP_PER_TIER: GROWTH_STEP_PER_TIER,
+    castleSizeTier: castleSizeTier,
+    castleGrowthMult: castleGrowthMult,
+    castleVisualScale: castleVisualScale,
     upgradeCostForLevel: upgradeCostForLevel,
     castleGoldRate: castleGoldRate,
     castleTroopRate: castleTroopRate,
@@ -279,10 +629,32 @@
     castleTroopCap: castleTroopCap,
     castleDefenseBonusPct: castleDefenseBonusPct,
     castleDefenseMult: castleDefenseMult,
+    BASE_WALL_DEFENSE: BASE_WALL_DEFENSE,
+    baseWallDefense: baseWallDefense,
+    totalCastleDefense: totalCastleDefense,
+    resolveCastleCombat: resolveCastleCombat,
     formatCompact: formatCompact,
     formatRate: formatRate,
     createMetaState: createMetaState,
     gearById: gearById,
     computeBonuses: computeBonuses,
+    GUILD_STORAGE_KEY: GUILD_STORAGE_KEY,
+    SEASON_STORAGE_KEY: SEASON_STORAGE_KEY,
+    SEASON_DURATION_MS: SEASON_DURATION_MS,
+    GUILD_EMBLEMS: GUILD_EMBLEMS,
+    GUILD_COLORS: GUILD_COLORS,
+    AI_GUILDS_DEF: AI_GUILDS_DEF,
+    loadGuildState: loadGuildState,
+    saveGuildState: saveGuildState,
+    getActivePlayerGuild: getActivePlayerGuild,
+    getPlayerGuildTag: getPlayerGuildTag,
+    createFreshSeason: createFreshSeason,
+    loadSeasonState: loadSeasonState,
+    saveSeasonState: saveSeasonState,
+    formatSeasonRemaining: formatSeasonRemaining,
+    formatSeasonDate: formatSeasonDate,
+    computeKingdomPower: computeKingdomPower,
+    buildGuildList: buildGuildList,
+    buildPowerRankings: buildPowerRankings,
   };
 })(window);

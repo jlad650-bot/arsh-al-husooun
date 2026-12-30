@@ -1,40 +1,107 @@
 /* =====================================================================
-   عرش الحصون v3.5 — High-Craft Stylized 3D Cartoon Hero Commander
-   Expressive face, sculpted layered armor, waving cloth cape, ornate
-   rarity-matched gear, studio rim lighting, stone/gold pedestal & sparks
+   عرش الحصون v3.19.0 — Chunky Cel-Shaded 3D Cartoon Commander & Gear
+   100% Original Stylized Cartoon Art: Stepped Toon Shading, Crisp Dark
+   Ink Outlines, Expressive Face, Chunky Rarity-Matched Equipment & Halo
    ===================================================================== */
 (function (global) {
   'use strict';
 
+  var INK_HEX = '#161e36';
+
   var RARITY_HEX = {
-    uncommon:  '#2ecc71',
-    rare:      '#3898ff',
-    epic:      '#b15cff',
-    legendary: '#f7c138',
+    uncommon:  '#2ee57d',
+    rare:      '#38b2ff',
+    epic:      '#c464ff',
+    legendary: '#ffd02e',
+  };
+
+  var RARITY_DARK = {
+    uncommon:  '#12964f',
+    rare:      '#1464c9',
+    epic:      '#7426b8',
+    legendary: '#cf7d0a',
   };
 
   var RARITY_LIGHT = {
-    uncommon:  '#86efac',
-    rare:      '#93c5fd',
-    epic:      '#e9d5ff',
-    legendary: '#fef08a',
+    uncommon:  '#a7f3c8',
+    rare:      '#bae6ff',
+    epic:      '#f0d0ff',
+    legendary: '#fff59d',
   };
 
   var RARITY_EMISSIVE = {
-    uncommon:  '#0d4525',
-    rare:      '#0c3a7a',
-    epic:      '#4c1680',
-    legendary: '#825205',
+    uncommon:  '#0d4f28',
+    rare:      '#0c468f',
+    epic:      '#54198c',
+    legendary: '#995c00',
   };
 
-  function mat(color, roughness, metalness, emissive, emissiveIntensity) {
-    return new THREE.MeshStandardMaterial({
+  /* ---- Shared Crisp Nearest-Filter Stepped Toon Ramp ---- */
+  function makeToonRamp(levels) {
+    var w = levels.length;
+    var data = new Uint8Array(w * 4);
+    for (var i = 0; i < w; i++) {
+      var v = levels[i];
+      data[i * 4] = v;
+      data[i * 4 + 1] = v;
+      data[i * 4 + 2] = Math.min(255, v + (i === 0 ? 14 : 0)); // cool shadow tint!
+      data[i * 4 + 3] = 255;
+    }
+    var tex = new THREE.DataTexture(data, w, 1, THREE.RGBAFormat);
+    tex.minFilter = THREE.NearestFilter;
+    tex.magFilter = THREE.NearestFilter;
+    tex.generateMipmaps = false;
+    tex.needsUpdate = true;
+    return tex;
+  }
+
+  var sharedRamp3 = null;
+  var sharedRamp4 = null;
+  function getRamp3() {
+    if (!sharedRamp3) {
+      sharedRamp3 = (global.TextureFactory && global.TextureFactory.getToonRamp3)
+        ? global.TextureFactory.getToonRamp3()
+        : makeToonRamp([138, 208, 255]);
+    }
+    return sharedRamp3;
+  }
+  function getRamp4() {
+    if (!sharedRamp4) {
+      sharedRamp4 = (global.TextureFactory && global.TextureFactory.getToonRamp4)
+        ? global.TextureFactory.getToonRamp4()
+        : makeToonRamp([118, 174, 224, 255]);
+    }
+    return sharedRamp4;
+  }
+
+  /* ---- Shared Toon Material & Crisp Dark-Ink Outline Hull ---- */
+  function toonMat(color, opts) {
+    opts = opts || {};
+    return new THREE.MeshToonMaterial({
       color: color,
-      roughness: roughness == null ? 0.44 : roughness,
-      metalness: metalness == null ? 0.14 : metalness,
-      emissive: emissive || '#000000',
-      emissiveIntensity: emissiveIntensity || 0,
+      gradientMap: opts.ramp3 ? getRamp3() : getRamp4(),
+      emissive: opts.emissive || '#000000',
+      emissiveIntensity: opts.emissiveIntensity || 0,
+      side: opts.side || THREE.FrontSide,
     });
+  }
+
+  function makeInkMat(colorHex) {
+    return new THREE.MeshBasicMaterial({
+      color: colorHex || INK_HEX,
+      side: THREE.BackSide,
+    });
+  }
+
+  // Adds a crisp uniform inverted-hull cartoon ink outline child directly onto a mesh!
+  function addInk(mesh, scaleX, scaleY, scaleZ, colorHex) {
+    var sx = scaleX || 1.075;
+    var sy = (scaleY == null) ? sx : scaleY;
+    var sz = (scaleZ == null) ? sx : scaleZ;
+    var hull = new THREE.Mesh(mesh.geometry, makeInkMat(colorHex));
+    hull.scale.set(sx, sy, sz);
+    mesh.add(hull);
+    return mesh;
   }
 
   function clearGroup(g) {
@@ -42,10 +109,14 @@
       var child = g.children[0];
       g.remove(child);
       if (child.traverse) {
+        var geos = [];
         child.traverse(function (n) {
-          if (n.geometry && n.geometry.dispose) n.geometry.dispose();
+          if (n.geometry && geos.indexOf(n.geometry) === -1) geos.push(n.geometry);
           if (n.material && n.material.dispose) n.material.dispose();
         });
+        for (var i = 0; i < geos.length; i++) {
+          if (geos[i].dispose) geos[i].dispose();
+        }
       }
     }
   }
@@ -64,358 +135,351 @@
     }
 
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
-    if ('ACESFilmicToneMapping' in THREE) {
-      renderer.toneMapping = THREE.ACESFilmicToneMapping;
-      renderer.toneMappingExposure = 1.16;
-    }
     if ('SRGBColorSpace' in THREE) {
       renderer.outputColorSpace = THREE.SRGBColorSpace;
+    }
+    if ('NoToneMapping' in THREE) {
+      renderer.toneMapping = THREE.NoToneMapping;
     }
 
     var scene = new THREE.Scene();
     var camera = new THREE.PerspectiveCamera(32, 1, 0.1, 40);
-    camera.position.set(0, 1.56, 5.25);
-    camera.lookAt(0, 1.24, 0);
+    camera.position.set(0, 1.54, 5.15);
+    camera.lookAt(0, 1.28, 0);
 
-    // Rich 4-light stylized portrait studio rig
-    var hemi = new THREE.HemisphereLight('#d4ecff', '#3a2a1c', 1.05);
+    // Punchy bright cartoon 3-light rig for razor-sharp stepped shadow bands!
+    var hemi = new THREE.HemisphereLight('#f0f8ff', '#4b6aa8', 0.48);
     scene.add(hemi);
 
-    var key = new THREE.DirectionalLight('#fff2d6', 1.55);
-    key.position.set(3.2, 5.4, 4.8);
+    var key = new THREE.DirectionalLight('#fff8dc', 0.68);
+    key.position.set(3.4, 5.2, 4.8);
     scene.add(key);
 
-    var fill = new THREE.DirectionalLight('#6cb9ff', 0.68);
-    fill.position.set(-4.2, 2.4, 2.6);
-    scene.add(fill);
-
-    var rim = new THREE.DirectionalLight('#ffd97d', 1.05);
-    rim.position.set(-1.6, 4.2, -4.6);
+    var rim = new THREE.DirectionalLight('#7cc8ff', 0.24);
+    rim.position.set(-3.2, 3.0, -3.6);
     scene.add(rim);
 
-    var rarityPoint = new THREE.PointLight('#3898ff', 0.55, 6.5);
-    rarityPoint.position.set(0, 1.35, 1.65);
-    scene.add(rarityPoint);
-
-    // Carved 2-Tier Royal Stone & Gold Pedestal with glowing rune ring
-    var pedestal = new THREE.Group();
-    var plinthBot = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.24, 1.38, 0.2, 8),
-      mat('#162338', 0.72, 0.22)
+    // Bright cartoon rarity halo disc behind hero for instant pop!
+    var bgDisc = new THREE.Mesh(
+      new THREE.CircleGeometry(1.52, 32),
+      new THREE.MeshBasicMaterial({ color: '#1c4d96', transparent: true, opacity: 0.44, depthWrite: false })
     );
-    plinthBot.position.y = -0.2;
+    bgDisc.position.set(0, 1.38, -1.65);
+    scene.add(bgDisc);
+
+    var bgRing = new THREE.Mesh(
+      new THREE.TorusGeometry(1.48, 0.052, 8, 40),
+      new THREE.MeshBasicMaterial({ color: '#70d0ff', transparent: true, opacity: 0.72 })
+    );
+    bgRing.position.set(0, 1.38, -1.62);
+    scene.add(bgRing);
+
+    // Chunky Toy-Kingdom Cel-Shaded Pedestal with Dark Ink Outline!
+    var pedestal = new THREE.Group();
+    var plinthBot = addInk(new THREE.Mesh(
+      new THREE.CylinderGeometry(1.24, 1.38, 0.24, 10),
+      toonMat('#2b4a7d', { ramp3: true })
+    ), 1.055, 1.12, 1.055);
+    plinthBot.position.y = -0.18;
     pedestal.add(plinthBot);
 
-    var plinthMid = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.08, 1.2, 0.16, 16),
-      mat('#233654', 0.56, 0.28)
-    );
-    plinthMid.position.y = -0.05;
+    var plinthMid = addInk(new THREE.Mesh(
+      new THREE.CylinderGeometry(1.06, 1.2, 0.18, 20),
+      toonMat('#3e6fb3', { ramp3: true })
+    ), 1.05, 1.1, 1.05);
+    plinthMid.position.y = -0.02;
     pedestal.add(plinthMid);
 
-    var topPlate = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.02, 1.05, 0.08, 32),
-      mat('#334c73', 0.42, 0.32)
-    );
-    topPlate.position.y = 0.05;
+    var topPlate = addInk(new THREE.Mesh(
+      new THREE.CylinderGeometry(1.0, 1.04, 0.09, 28),
+      toonMat('#6aa8e8', { ramp3: true })
+    ), 1.04, 1.16, 1.04);
+    topPlate.position.y = 0.08;
     pedestal.add(topPlate);
 
-    var innerGold = new THREE.Mesh(
-      new THREE.TorusGeometry(0.92, 0.025, 10, 42),
-      mat('#f7c138', 0.24, 0.9, '#7a5204', 0.32)
-    );
-    innerGold.rotation.x = Math.PI / 2;
-    innerGold.position.y = 0.095;
-    pedestal.add(innerGold);
-
-    var runeRingMat = mat('#3898ff', 0.2, 0.4, '#3898ff', 0.65);
-    var outerRim = new THREE.Mesh(
-      new THREE.TorusGeometry(1.11, 0.048, 12, 42),
-      mat('#f5b82e', 0.24, 0.88, '#6e4904', 0.28)
-    );
+    var goldRimMat = toonMat('#ffd036', { emissive: '#a86400', emissiveIntensity: 0.22 });
+    var outerRim = addInk(new THREE.Mesh(
+      new THREE.TorusGeometry(1.09, 0.062, 10, 32),
+      goldRimMat
+    ), 1.045, 1.045, 1.26);
     outerRim.rotation.x = Math.PI / 2;
-    outerRim.position.y = 0.03;
+    outerRim.position.y = 0.05;
     pedestal.add(outerRim);
 
+    var runeRingMat = new THREE.MeshBasicMaterial({ color: '#8ad8ff' });
     var runeArc = new THREE.Mesh(
-      new THREE.TorusGeometry(1.06, 0.018, 8, 48),
+      new THREE.TorusGeometry(0.92, 0.032, 8, 36),
       runeRingMat
     );
     runeArc.rotation.x = Math.PI / 2;
-    runeArc.position.y = 0.096;
+    runeArc.position.y = 0.132;
     pedestal.add(runeArc);
 
-    // Pedestal corner rivets/medallions
     for (var ri = 0; ri < 8; ri++) {
       var ra = (ri / 8) * Math.PI * 2;
-      var riv = new THREE.Mesh(
-        new THREE.SphereGeometry(0.055, 8, 6),
-        mat('#f5c542', 0.25, 0.88)
-      );
-      riv.position.set(Math.sin(ra) * 1.15, -0.05, Math.cos(ra) * 1.15);
+      var riv = addInk(new THREE.Mesh(
+        new THREE.SphereGeometry(0.072, 10, 8),
+        toonMat('#ffe052')
+      ), 1.24);
+      riv.position.set(Math.sin(ra) * 1.15, -0.01, Math.cos(ra) * 1.15);
       pedestal.add(riv);
     }
 
-    // Soft layered contact shadow
-    var shadowOuter = new THREE.Mesh(
-      new THREE.CircleGeometry(0.82, 28),
-      new THREE.MeshBasicMaterial({ color: '#030812', transparent: true, opacity: 0.34 })
+    var shadowDisc = new THREE.Mesh(
+      new THREE.CircleGeometry(0.68, 24),
+      new THREE.MeshBasicMaterial({ color: '#14264a', transparent: true, opacity: 0.45 })
     );
-    shadowOuter.rotation.x = -Math.PI / 2;
-    shadowOuter.position.y = 0.092;
-    var shadowInner = new THREE.Mesh(
-      new THREE.CircleGeometry(0.48, 24),
-      new THREE.MeshBasicMaterial({ color: '#02060d', transparent: true, opacity: 0.48 })
-    );
-    shadowInner.rotation.x = -Math.PI / 2;
-    shadowInner.position.y = 0.094;
-    pedestal.add(shadowOuter, shadowInner);
+    shadowDisc.rotation.x = -Math.PI / 2;
+    shadowDisc.position.y = 0.13;
+    pedestal.add(shadowDisc);
     scene.add(pedestal);
 
-    // Subtle rising glowing rarity sparks around hero!
-    var sparkCount = 16;
-    var sparkGeo = new THREE.OctahedronGeometry(0.042, 0);
-    var sparkMat = new THREE.MeshBasicMaterial({ color: '#86efac', transparent: true, opacity: 0.82 });
+    // Floating 4-point cartoon sparkles around hero!
+    var sparkCount = 14;
+    var sparkGeo = new THREE.OctahedronGeometry(0.065, 0);
+    var sparkMat = new THREE.MeshBasicMaterial({ color: '#fff59d' });
     var sparkData = [];
     var sparkGroup = new THREE.Group();
     for (var si = 0; si < sparkCount; si++) {
-      var sm = new THREE.Mesh(sparkGeo, sparkMat);
+      var sm = addInk(new THREE.Mesh(sparkGeo, sparkMat), 1.32);
+      sm.scale.set(0.7, 1.35, 0.7);
       var sd = {
         angle: (si / sparkCount) * Math.PI * 2,
-        rad: 0.72 + (si % 4) * 0.14,
-        speed: 0.35 + (si % 5) * 0.12,
-        phase: si * 0.7,
-        baseY: 0.2 + (si % 6) * 0.32,
+        rad: 0.84 + (si % 3) * 0.16,
+        speed: 0.45 + (si % 4) * 0.14,
+        phase: si * 0.8,
+        baseY: 0.25 + (si % 5) * 0.36,
       };
-      sm.scale.setScalar(0.55 + (si % 3) * 0.3);
       sparkGroup.add(sm);
-      sparkData.push({ mesh: sm, d: sd });
+      sparkData.push({ mesh: sm, d: sd, baseScale: 0.62 + (si % 3) * 0.24 });
     }
     scene.add(sparkGroup);
 
-    // Hero turntable root
     var root = new THREE.Group();
-    root.position.y = 0.095;
+    root.position.y = 0.125;
     scene.add(root);
 
     var bodyGroup = new THREE.Group();
     root.add(bodyGroup);
 
-    var skinMat = mat('#f7c69c', 0.52, 0.02);
-    var blushMat = new THREE.MeshBasicMaterial({ color: '#f28078', transparent: true, opacity: 0.38 });
-    var tunicMat = mat('#1d4ed8', 0.58, 0.12);
-    var darkClothMat = mat('#122136', 0.72, 0.12);
-    var leatherMat = mat('#5c3616', 0.7, 0.1);
-    var steelTrimMat = mat('#c8d4e3', 0.28, 0.84);
-    var goldMat = mat('#f7c138', 0.24, 0.88, '#664303', 0.18);
-    var hairMat = mat('#422613', 0.74, 0.04);
+    var skinMat = toonMat('#ffcca0');
+    var skinShadeMat = toonMat('#f2a577');
+    var blushMat = new THREE.MeshBasicMaterial({ color: '#ff6f7d', transparent: true, opacity: 0.64 });
+    var tunicMat = toonMat('#2563eb');
+    var tabardMat = toonMat('#1d4ed8');
+    var darkClothMat = toonMat('#24385c');
+    var leatherMat = toonMat('#854c20');
+    var steelMat = toonMat('#dbeafe');
+    var goldMat = toonMat('#ffd23b', { emissive: '#945a00', emissiveIntensity: 0.2 });
+    var hairMat = toonMat('#5a3014');
 
-    // Legs (compact heroic stance with thigh plates)
-    var legGeo = new THREE.CylinderGeometry(0.155, 0.132, 0.54, 14);
-    var legL = new THREE.Mesh(legGeo, darkClothMat);
-    legL.position.set(-0.21, 0.5, 0);
+    // Chunky Heroic Legs
+    var legGeo = new THREE.CylinderGeometry(0.17, 0.148, 0.5, 14);
+    var legL = addInk(new THREE.Mesh(legGeo, darkClothMat), 1.12, 1.06, 1.12);
+    legL.position.set(-0.22, 0.48, 0);
     legL.rotation.z = 0.06;
-    var legR = new THREE.Mesh(legGeo, darkClothMat);
-    legR.position.set(0.21, 0.5, 0);
+    var legR = addInk(new THREE.Mesh(legGeo, darkClothMat), 1.12, 1.06, 1.12);
+    legR.position.set(0.22, 0.48, 0);
     legR.rotation.z = -0.06;
     bodyGroup.add(legL, legR);
 
-    // Heroic tapered torso core + waist
-    var torsoCore = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.45, 0.34, 0.8, 18),
+    // Chunky Tapered Cartoon Torso
+    var torsoCore = addInk(new THREE.Mesh(
+      new THREE.CylinderGeometry(0.46, 0.35, 0.72, 18),
       tunicMat
-    );
-    torsoCore.position.y = 1.08;
+    ), 1.08, 1.06, 1.08);
+    torsoCore.position.y = 1.04;
     bodyGroup.add(torsoCore);
 
-    // Sculpted layered waist belt, royal buckle & side pouch
-    var belt = new THREE.Mesh(new THREE.CylinderGeometry(0.385, 0.405, 0.145, 20), leatherMat);
-    belt.position.y = 0.78;
+    // Chunky Waist Belt, Big Gold Buckle & Side Pouch
+    var belt = addInk(new THREE.Mesh(new THREE.CylinderGeometry(0.40, 0.42, 0.16, 18), leatherMat), 1.08, 1.15, 1.08);
+    belt.position.y = 0.76;
     bodyGroup.add(belt);
 
-    var buckleFrame = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.17, 0.09), goldMat);
-    buckleFrame.position.set(0, 0.78, 0.39);
-    var buckleGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.058, 0), mat('#3898ff', 0.18, 0.5, '#3898ff', 0.45));
-    buckleGem.position.set(0, 0.78, 0.44);
+    var buckleFrame = addInk(new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.2, 0.11), goldMat), 1.14, 1.16, 1.24);
+    buckleFrame.position.set(0, 0.76, 0.41);
+    var buckleGem = addInk(new THREE.Mesh(new THREE.OctahedronGeometry(0.072, 0), new THREE.MeshBasicMaterial({ color: '#47c8ff' })), 1.22);
+    buckleGem.position.set(0, 0.76, 0.47);
     bodyGroup.add(buckleFrame, buckleGem);
 
-    var pouch = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 0.1), leatherMat);
-    pouch.position.set(-0.37, 0.71, 0.12);
-    pouch.rotation.z = 0.14;
+    var pouch = addInk(new THREE.Mesh(new THREE.BoxGeometry(0.17, 0.18, 0.12), leatherMat), 1.16);
+    pouch.position.set(-0.39, 0.68, 0.14);
+    pouch.rotation.z = 0.16;
     bodyGroup.add(pouch);
 
-    // Heraldic royal tabard front + back with gold border
-    var tabardMat = mat('#1e40af', 0.54, 0.12);
-    var tabard = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.4, 0.075), tabardMat);
-    tabard.position.set(0, 0.54, 0.33);
-    tabard.rotation.x = -0.14;
-    var tabardTrim = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.055, 0.088), goldMat);
-    tabardTrim.position.set(0, 0.35, 0.36);
-    var tabardBack = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.36, 0.07), tabardMat);
-    tabardBack.position.set(0, 0.56, -0.32);
-    tabardBack.rotation.x = 0.14;
-    bodyGroup.add(tabard, tabardTrim, tabardBack);
+    // Bold Heraldic Royal Tabard Front + Back with Thick Gold Hem
+    var tabard = addInk(new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.4, 0.085), tabardMat), 1.1, 1.08, 1.3);
+    tabard.position.set(0, 0.52, 0.34);
+    tabard.rotation.x = -0.15;
+    var tabardTrim = addInk(new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.07, 0.1), goldMat), 1.09, 1.22, 1.25);
+    tabardTrim.position.set(0, 0.34, 0.37);
+    var tabardStripe = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.32, 0.095), goldMat);
+    tabardStripe.position.set(0, 0.54, 0.345);
+    tabardStripe.rotation.x = -0.15;
+    var tabardBack = addInk(new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.36, 0.08), tabardMat), 1.1, 1.08, 1.3);
+    tabardBack.position.set(0, 0.54, -0.32);
+    tabardBack.rotation.x = 0.15;
+    bodyGroup.add(tabard, tabardTrim, tabardStripe, tabardBack);
 
-    // Articulated Waving Royal Cape (3 curved linked segments + gold clasp!)
-    var capeMat = mat('#1d4ed8', 0.62, 0.06);
+    // Dynamic Bouncy 3-Segment Cartoon Royal Cape with Bold Outline!
+    var capeMat = toonMat('#e11d48');
     var capeRoot = new THREE.Group();
-    capeRoot.position.set(0, 1.44, -0.34);
+    capeRoot.position.set(0, 1.40, -0.35);
     bodyGroup.add(capeRoot);
 
     var capeSeg1 = new THREE.Group();
     capeRoot.add(capeSeg1);
-    var cMesh1 = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.42, 0.065), capeMat);
+    var cMesh1 = addInk(new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.42, 0.085), capeMat), 1.08, 1.08, 1.36);
     cMesh1.position.set(0, -0.18, -0.05);
-    cMesh1.rotation.x = 0.26;
+    cMesh1.rotation.x = 0.28;
     capeSeg1.add(cMesh1);
 
     var capeSeg2 = new THREE.Group();
     capeSeg2.position.set(0, -0.36, -0.12);
     capeSeg1.add(capeSeg2);
-    var cMesh2 = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.44, 0.06), capeMat);
+    var cMesh2 = addInk(new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.44, 0.08), capeMat), 1.07, 1.08, 1.38);
     cMesh2.position.set(0, -0.2, -0.06);
-    cMesh2.rotation.x = 0.18;
+    cMesh2.rotation.x = 0.2;
     capeSeg2.add(cMesh2);
 
     var capeSeg3 = new THREE.Group();
     capeSeg3.position.set(0, -0.38, -0.12);
     capeSeg2.add(capeSeg3);
-    var cMesh3 = new THREE.Mesh(new THREE.BoxGeometry(0.98, 0.34, 0.055), capeMat);
+    var cMesh3 = addInk(new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.34, 0.075), capeMat), 1.06, 1.09, 1.42);
     cMesh3.position.set(0, -0.16, -0.04);
-    var cTrim = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.075, 0.066), goldMat);
-    cTrim.position.set(0, -0.31, -0.04);
+    var cTrim = addInk(new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.09, 0.088), goldMat), 1.06, 1.24, 1.36);
+    cTrim.position.set(0, -0.30, -0.04);
     capeSeg3.add(cMesh3, cTrim);
 
-    // Shoulder mantle clasps anchoring the cape!
     [-0.36, 0.36].forEach(function (cx) {
-      var cl = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.06, 12), goldMat);
+      var cl = addInk(new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.10, 0.08, 12), goldMat), 1.18, 1.26, 1.18);
       cl.rotation.x = Math.PI / 2;
-      cl.position.set(cx, 1.4, 0.36);
+      cl.position.set(cx, 1.34, 0.37);
       bodyGroup.add(cl);
     });
 
-    // Articulated Arms + Sculpted Gauntlets
+    // Chunky Expressive Cartoon Arms, Oversized Gauntlets & Heroic Fists!
     var armRGroup = new THREE.Group();
-    armRGroup.position.set(-0.56, 1.36, 0.02);
+    armRGroup.position.set(-0.58, 1.30, 0.02);
     bodyGroup.add(armRGroup);
-    var upperArmR = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.115, 0.34, 12), tunicMat);
+    var upperArmR = addInk(new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.13, 0.32, 12), tunicMat), 1.15, 1.08, 1.15);
     upperArmR.position.set(-0.07, -0.15, 0.05);
-    upperArmR.rotation.set(-0.35, 0, -0.24);
-    var gauntletR = new THREE.Mesh(new THREE.CylinderGeometry(0.128, 0.11, 0.28, 12), steelTrimMat);
-    gauntletR.position.set(-0.15, -0.28, 0.21);
+    upperArmR.rotation.set(-0.35, 0, -0.26);
+    var gauntletR = addInk(new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.132, 0.28, 12), steelMat), 1.15, 1.1, 1.15);
+    gauntletR.position.set(-0.16, -0.27, 0.22);
     gauntletR.rotation.set(-0.92, 0, -0.18);
-    var fistR = new THREE.Mesh(new THREE.SphereGeometry(0.125, 14, 12), leatherMat);
-    fistR.position.set(-0.2, -0.32, 0.36);
+    var fistR = addInk(new THREE.Mesh(new THREE.SphereGeometry(0.155, 14, 12), leatherMat), 1.17);
+    fistR.position.set(-0.22, -0.31, 0.38);
     armRGroup.add(upperArmR, gauntletR, fistR);
 
     var armLGroup = new THREE.Group();
-    armLGroup.position.set(0.56, 1.36, 0.02);
+    armLGroup.position.set(0.58, 1.30, 0.02);
     bodyGroup.add(armLGroup);
-    var upperArmL = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.115, 0.34, 12), tunicMat);
+    var upperArmL = addInk(new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.13, 0.32, 12), tunicMat), 1.15, 1.08, 1.15);
     upperArmL.position.set(0.07, -0.15, 0.06);
-    upperArmL.rotation.set(-0.35, 0, 0.24);
-    var gauntletL = new THREE.Mesh(new THREE.CylinderGeometry(0.128, 0.11, 0.28, 12), steelTrimMat);
-    gauntletL.position.set(0.15, -0.27, 0.22);
+    upperArmL.rotation.set(-0.35, 0, 0.26);
+    var gauntletL = addInk(new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.132, 0.28, 12), steelMat), 1.15, 1.1, 1.15);
+    gauntletL.position.set(0.16, -0.26, 0.22);
     gauntletL.rotation.set(-0.88, 0, 0.18);
-    var fistL = new THREE.Mesh(new THREE.SphereGeometry(0.125, 14, 12), leatherMat);
-    fistL.position.set(0.2, -0.3, 0.36);
+    var fistL = addInk(new THREE.Mesh(new THREE.SphereGeometry(0.155, 14, 12), leatherMat), 1.17);
+    fistL.position.set(0.22, -0.29, 0.38);
     armLGroup.add(upperArmL, gauntletL, fistL);
 
-    // Expressive Stylized Cartoon Head
+    // ---- LARGE, SUPER EXPRESSIVE MOBILE-CARTOON HEAD ----
     var headGroup = new THREE.Group();
-    headGroup.position.set(0, 1.88, 0.04);
+    headGroup.position.set(0, 1.88, 0.05);
     bodyGroup.add(headGroup);
 
-    var neck = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.19, 0.18, 12), skinMat);
-    neck.position.y = -0.34;
+    var neck = addInk(new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.21, 0.18, 12), skinShadeMat), 1.12);
+    neck.position.y = -0.37;
     headGroup.add(neck);
 
-    var headMesh = new THREE.Mesh(new THREE.SphereGeometry(0.415, 26, 22), skinMat);
-    headMesh.scale.set(1.03, 0.98, 0.98);
+    var headMesh = addInk(new THREE.Mesh(new THREE.SphereGeometry(0.495, 24, 20), skinMat), 1.065);
+    headMesh.scale.set(1.06, 0.99, 0.98);
     headGroup.add(headMesh);
 
-    // Cute warm sculpted nose
-    var noseTip = new THREE.Mesh(new THREE.SphereGeometry(0.056, 10, 8), mat('#efa980', 0.55, 0.0));
-    noseTip.scale.set(0.95, 0.88, 1.15);
-    noseTip.position.set(0, -0.04, 0.41);
+    var noseTip = addInk(new THREE.Mesh(new THREE.SphereGeometry(0.072, 12, 10), skinShadeMat), 1.24);
+    noseTip.scale.set(1.0, 0.88, 1.15);
+    noseTip.position.set(0, -0.055, 0.485);
     headGroup.add(noseTip);
 
-    // Warm ears
-    var earGeo = new THREE.SphereGeometry(0.09, 10, 8);
-    var earL = new THREE.Mesh(earGeo, skinMat);
-    earL.position.set(-0.415, -0.02, -0.02);
-    var earR = new THREE.Mesh(earGeo, skinMat);
-    earR.position.set(0.415, -0.02, -0.02);
+    var earGeo = new THREE.SphereGeometry(0.115, 10, 8);
+    var earL = addInk(new THREE.Mesh(earGeo, skinMat), 1.2);
+    earL.position.set(-0.50, -0.02, -0.02);
+    var earR = addInk(new THREE.Mesh(earGeo, skinMat), 1.2);
+    earR.position.set(0.50, -0.02, -0.02);
     headGroup.add(earL, earR);
 
-    // Expressive layered eyes (sclera + sapphire iris + pupil + dual specular glints!)
-    var eyeWhiteMat = mat('#ffffff', 0.15, 0.0);
-    var eyeIrisMat = mat('#2563eb', 0.12, 0.08, '#1d4ed8', 0.18);
-    var eyePupilMat = mat('#0a1322', 0.1, 0.0);
-    [-0.15, 0.15].forEach(function (ex) {
-      var ew = new THREE.Mesh(new THREE.SphereGeometry(0.09, 14, 12), eyeWhiteMat);
-      ew.scale.set(0.98, 1.18, 0.52);
-      ew.position.set(ex, 0.03, 0.362);
+    var eyeLashMat = new THREE.MeshBasicMaterial({ color: '#10182f' });
+    var eyeWhiteMat = new THREE.MeshBasicMaterial({ color: '#ffffff' });
+    var eyeIrisMat = new THREE.MeshBasicMaterial({ color: '#1d82ff' });
+    var eyePupilMat = new THREE.MeshBasicMaterial({ color: '#0c1428' });
+    [-0.178, 0.178].forEach(function (ex) {
+      var rimE = new THREE.Mesh(new THREE.SphereGeometry(0.125, 14, 12), eyeLashMat);
+      rimE.scale.set(1.0, 1.18, 0.45);
+      rimE.position.set(ex, 0.04, 0.422);
+      headGroup.add(rimE);
+
+      var ew = new THREE.Mesh(new THREE.SphereGeometry(0.112, 14, 12), eyeWhiteMat);
+      ew.scale.set(0.98, 1.14, 0.52);
+      ew.position.set(ex, 0.036, 0.436);
       headGroup.add(ew);
 
-      var iris = new THREE.Mesh(new THREE.SphereGeometry(0.062, 12, 10), eyeIrisMat);
-      iris.scale.set(0.95, 1.12, 0.48);
-      iris.position.set(ex, 0.026, 0.39);
+      var iris = new THREE.Mesh(new THREE.SphereGeometry(0.078, 12, 10), eyeIrisMat);
+      iris.scale.set(0.96, 1.1, 0.5);
+      iris.position.set(ex, 0.03, 0.468);
       headGroup.add(iris);
 
-      var ep = new THREE.Mesh(new THREE.SphereGeometry(0.038, 10, 8), eyePupilMat);
-      ep.scale.set(0.95, 1.08, 0.52);
-      ep.position.set(ex, 0.026, 0.405);
+      var ep = new THREE.Mesh(new THREE.SphereGeometry(0.048, 10, 8), eyePupilMat);
+      ep.scale.set(0.96, 1.08, 0.52);
+      ep.position.set(ex, 0.03, 0.486);
       headGroup.add(ep);
 
-      var g1 = new THREE.Mesh(new THREE.SphereGeometry(0.022, 8, 6), eyeWhiteMat);
-      g1.position.set(ex + 0.026, 0.064, 0.425);
-      var g2 = new THREE.Mesh(new THREE.SphereGeometry(0.011, 8, 6), eyeWhiteMat);
-      g2.position.set(ex - 0.02, -0.01, 0.422);
+      var g1 = new THREE.Mesh(new THREE.SphereGeometry(0.029, 8, 6), eyeWhiteMat);
+      g1.position.set(ex + 0.032, 0.078, 0.51);
+      var g2 = new THREE.Mesh(new THREE.SphereGeometry(0.015, 8, 6), eyeWhiteMat);
+      g2.position.set(ex - 0.026, -0.015, 0.506);
       headGroup.add(g1, g2);
 
-      // Bold confident curved eyebrow
-      var br = new THREE.Mesh(new THREE.BoxGeometry(0.155, 0.04, 0.048), hairMat);
-      br.position.set(ex, 0.16, 0.372);
+      var br = addInk(new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.055, 0.055), hairMat), 1.12, 1.2, 1.15);
+      br.position.set(ex, 0.20, 0.438);
       br.rotation.z = ex < 0 ? -0.18 : 0.18;
       headGroup.add(br);
     });
 
-    // Subtle rosy cheeks
-    [-0.25, 0.25].forEach(function (cx) {
-      var ch = new THREE.Mesh(new THREE.SphereGeometry(0.062, 10, 8), blushMat);
-      ch.scale.set(1.22, 0.62, 0.36);
-      ch.position.set(cx, -0.075, 0.34);
+    [-0.31, 0.31].forEach(function (cx) {
+      var ch = new THREE.Mesh(new THREE.SphereGeometry(0.082, 10, 8), blushMat);
+      ch.scale.set(1.24, 0.65, 0.35);
+      ch.position.set(cx, -0.095, 0.405);
       headGroup.add(ch);
     });
 
-    // Confident heroic smile + styled neat cartoon mustache/goatee!
-    var smile = new THREE.Mesh(new THREE.TorusGeometry(0.065, 0.015, 6, 14, Math.PI), mat('#7a3524', 0.6, 0.0));
-    smile.position.set(0, -0.125, 0.385);
+    var smile = new THREE.Mesh(new THREE.TorusGeometry(0.082, 0.02, 6, 14, Math.PI), new THREE.MeshBasicMaterial({ color: '#8f3020' }));
+    smile.position.set(0, -0.158, 0.455);
     smile.rotation.z = Math.PI;
-    headGroup.add(smile);
+    var teeth = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.042, 0.03), eyeWhiteMat);
+    teeth.position.set(0, -0.185, 0.455);
+    headGroup.add(smile, teeth);
 
-    var goatee = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.13, 8), hairMat);
+    var goatee = addInk(new THREE.Mesh(new THREE.ConeGeometry(0.105, 0.16, 8), hairMat), 1.18, 1.12, 1.18);
     goatee.rotation.x = Math.PI;
-    goatee.position.set(0, -0.345, 0.31);
-    var stacheL = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.036, 0.045), hairMat);
-    stacheL.position.set(-0.055, -0.11, 0.39);
-    stacheL.rotation.z = 0.24;
-    var stacheR = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.036, 0.045), hairMat);
-    stacheR.position.set(0.055, -0.11, 0.39);
-    stacheR.rotation.z = -0.24;
+    goatee.position.set(0, -0.40, 0.36);
+    var stacheL = addInk(new THREE.Mesh(new THREE.BoxGeometry(0.135, 0.048, 0.055), hairMat), 1.14);
+    stacheL.position.set(-0.072, -0.132, 0.468);
+    stacheL.rotation.z = 0.25;
+    var stacheR = addInk(new THREE.Mesh(new THREE.BoxGeometry(0.135, 0.048, 0.055), hairMat), 1.14);
+    stacheR.position.set(0.072, -0.132, 0.468);
+    stacheR.rotation.z = -0.25;
     headGroup.add(goatee, stacheL, stacheR);
 
-    // Stylized hair peeking beneath helmet visor & back
-    var hairBack = new THREE.Mesh(new THREE.SphereGeometry(0.395, 16, 12), hairMat);
-    hairBack.position.set(0, 0.01, -0.1);
-    var sideL = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.2, 0.12), hairMat);
-    sideL.position.set(-0.365, -0.02, 0.14);
-    var sideR = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.2, 0.12), hairMat);
-    sideR.position.set(0.365, -0.02, 0.14);
+    var hairBack = addInk(new THREE.Mesh(new THREE.SphereGeometry(0.47, 16, 12), hairMat), 1.07);
+    hairBack.position.set(0, 0.01, -0.12);
+    var sideL = addInk(new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.26, 0.16), hairMat), 1.14);
+    sideL.position.set(-0.44, -0.02, 0.16);
+    var sideR = addInk(new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.26, 0.16), hairMat), 1.14);
+    sideR.position.set(0.44, -0.02, 0.16);
     headGroup.add(hairBack, sideL, sideR);
 
-    // Dynamic Swappable Equipment Sockets
     var helmetSocket = new THREE.Group();
     headGroup.add(helmetSocket);
 
@@ -423,11 +487,11 @@
     bodyGroup.add(armorSocket);
 
     var weaponSocket = new THREE.Group();
-    weaponSocket.position.set(-0.22, -0.29, 0.36);
+    weaponSocket.position.set(-0.24, -0.28, 0.38);
     armRGroup.add(weaponSocket);
 
     var shieldSocket = new THREE.Group();
-    shieldSocket.position.set(0.24, -0.23, 0.38);
+    shieldSocket.position.set(0.28, -0.20, 0.42);
     armLGroup.add(shieldSocket);
 
     var bootsSocket = new THREE.Group();
@@ -441,77 +505,81 @@
       var rar = g ? g.rarity : 'uncommon';
       var col = RARITY_HEX[rar];
       var em = RARITY_EMISSIVE[rar];
-      var metal = rar === 'uncommon' ? mat('#8e9cad', 0.3, 0.8) : mat(col, 0.24, 0.8, em, 0.3);
-      var trim = rar === 'legendary' ? mat('#ffe57f', 0.18, 0.94, '#8a5c00', 0.4) : mat('#e0ba5e', 0.26, 0.86);
+      var metal = rar === 'uncommon'
+        ? toonMat('#99b5d6')
+        : toonMat(col, { emissive: em, emissiveIntensity: 0.22 });
+      var trim = rar === 'legendary'
+        ? toonMat('#ffe85e', { emissive: '#b87600', emissiveIntensity: 0.28 })
+        : toonMat('#ffd23f');
 
-      // Sculpted beveled helm dome
-      var dome = new THREE.Mesh(
-        new THREE.SphereGeometry(0.458, 24, 18, 0, Math.PI * 2, 0, Math.PI * 0.54),
+      var dome = addInk(new THREE.Mesh(
+        new THREE.SphereGeometry(0.545, 22, 16, 0, Math.PI * 2, 0, Math.PI * 0.52),
         metal
-      );
-      dome.position.set(0, 0.08, -0.01);
+      ), 1.07);
+      dome.position.set(0, 0.11, -0.01);
       helmetSocket.add(dome);
 
-      // Brow crown band + central gem
-      var rimBand = new THREE.Mesh(new THREE.TorusGeometry(0.448, 0.046, 10, 32), trim);
+      var rimBand = addInk(new THREE.Mesh(new THREE.TorusGeometry(0.535, 0.062, 10, 28), trim), 1.05, 1.05, 1.25);
       rimBand.rotation.x = Math.PI / 2;
-      rimBand.position.set(0, 0.15, 0);
+      rimBand.position.set(0, 0.18, 0);
       helmetSocket.add(rimBand);
 
-      var browGem = new THREE.Mesh(
-        new THREE.OctahedronGeometry(0.068, 0),
-        mat(RARITY_LIGHT[rar], 0.14, 0.4, col, 0.72)
-      );
-      browGem.position.set(0, 0.175, 0.44);
+      var browGem = addInk(new THREE.Mesh(
+        new THREE.OctahedronGeometry(0.092, 0),
+        new THREE.MeshBasicMaterial({ color: RARITY_LIGHT[rar] })
+      ), 1.26);
+      browGem.position.set(0, 0.21, 0.535);
       helmetSocket.add(browGem);
 
-      // Slim sculpted nasal guard (leaves eyes brightly visible!)
-      var nose = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.16, 0.06), trim);
-      nose.position.set(0, 0.09, 0.435);
+      var nose = addInk(new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.16, 0.075), trim), 1.2);
+      nose.position.set(0, 0.11, 0.52);
       helmetSocket.add(nose);
 
-      // Cheek guards peeking softly
-      [-0.36, 0.36].forEach(function (cx) {
-        var cg = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.24, 0.22), metal);
-        cg.position.set(cx, -0.01, 0.16);
+      [-0.45, 0.45].forEach(function (cx) {
+        var cg = addInk(new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.28, 0.26), metal), 1.12);
+        cg.position.set(cx, -0.01, 0.17);
         cg.rotation.y = cx < 0 ? 0.3 : -0.3;
         helmetSocket.add(cg);
       });
 
-      // Flowing crest / wings / crown based on rarity!
-      if (rar === 'rare' || rar === 'epic' || rar === 'legendary') {
-        var plumeMat = mat(RARITY_LIGHT[rar], 0.45, 0.12, col, 0.26);
-        var holder = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.075, 0.14, 10), trim);
-        holder.position.set(0, 0.56, -0.04);
-        var p1 = new THREE.Mesh(new THREE.ConeGeometry(0.13, 0.46, 10), plumeMat);
-        p1.position.set(0, 0.67, -0.14);
-        p1.rotation.x = -0.58;
-        var p2 = new THREE.Mesh(new THREE.ConeGeometry(0.095, 0.36, 8), mat(col, 0.4, 0.15, em, 0.35));
-        p2.position.set(0, 0.58, -0.32);
-        p2.rotation.x = -1.05;
+      if (rar === 'uncommon') {
+        var miniHolder = addInk(new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.09, 0.12, 10), trim), 1.16);
+        miniHolder.position.set(0, 0.65, -0.04);
+        var miniPlume = addInk(new THREE.Mesh(new THREE.SphereGeometry(0.15, 12, 10), toonMat('#ff4d6d')), 1.14);
+        miniPlume.scale.set(0.85, 1.15, 1.35);
+        miniPlume.position.set(0, 0.78, -0.14);
+        helmetSocket.add(miniHolder, miniPlume);
+      } else {
+        var plumeMat = toonMat(rar === 'rare' ? '#ff4757' : RARITY_LIGHT[rar], { emissive: col, emissiveIntensity: 0.25 });
+        var holder = addInk(new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.105, 0.16, 10), trim), 1.16);
+        holder.position.set(0, 0.65, -0.04);
+        var p1 = addInk(new THREE.Mesh(new THREE.SphereGeometry(0.19, 12, 10), plumeMat), 1.14);
+        p1.scale.set(0.85, 1.25, 1.35);
+        p1.position.set(0, 0.81, -0.12);
+        var p2 = addInk(new THREE.Mesh(new THREE.SphereGeometry(0.155, 10, 8), toonMat(rar === 'rare' ? '#ff6b81' : col)), 1.15);
+        p2.scale.set(0.8, 1.1, 1.45);
+        p2.position.set(0, 0.71, -0.34);
         helmetSocket.add(holder, p1, p2);
       }
       if (rar === 'epic' || rar === 'legendary') {
-        // Ornate side wings!
         [-1, 1].forEach(function (side) {
           for (var wi = 0; wi < 2; wi++) {
-            var wing = new THREE.Mesh(
-              new THREE.BoxGeometry(0.045, 0.36 - wi * 0.08, 0.15),
-              rar === 'legendary' ? trim : mat('#f0d8ff', 0.25, 0.72, col, 0.38)
-            );
-            wing.position.set(side * (0.49 + wi * 0.08), 0.32 + wi * 0.06, -0.06 - wi * 0.06);
-            wing.rotation.z = side * (-0.42 - wi * 0.18);
-            wing.rotation.x = -0.25;
+            var wing = addInk(new THREE.Mesh(
+              new THREE.BoxGeometry(0.068, 0.42 - wi * 0.08, 0.19),
+              rar === 'legendary' ? trim : toonMat('#f3e8ff', { emissive: col, emissiveIntensity: 0.26 })
+            ), 1.22, 1.1, 1.14);
+            wing.position.set(side * (0.58 + wi * 0.09), 0.36 + wi * 0.08, -0.06 - wi * 0.08);
+            wing.rotation.z = side * (-0.42 - wi * 0.2);
+            wing.rotation.x = -0.22;
             helmetSocket.add(wing);
           }
         });
       }
       if (rar === 'legendary') {
-        // Radiant Solar Crown Spikes
         for (var i = 0; i < 6; i++) {
           var a = (i / 6) * Math.PI * 2;
-          var sp = new THREE.Mesh(new THREE.ConeGeometry(0.068, 0.26, 6), trim);
-          sp.position.set(Math.sin(a) * 0.35, 0.36, Math.cos(a) * 0.35);
+          var sp = addInk(new THREE.Mesh(new THREE.ConeGeometry(0.095, 0.32, 6), trim), 1.22, 1.12, 1.22);
+          sp.position.set(Math.sin(a) * 0.41, 0.42, Math.cos(a) * 0.41);
           helmetSocket.add(sp);
         }
       }
@@ -522,69 +590,68 @@
       var rar = g ? g.rarity : 'uncommon';
       var col = RARITY_HEX[rar];
       var em = RARITY_EMISSIVE[rar];
-      var plateMat = rar === 'uncommon' ? mat('#7e8fa3', 0.36, 0.76) : mat(col, 0.24, 0.78, em, 0.26);
-      var trimMat = rar === 'legendary' ? mat('#ffe57f', 0.18, 0.94, '#7d5200', 0.38) : mat('#e0ba5e', 0.26, 0.85);
+      var plateMat = rar === 'uncommon'
+        ? toonMat('#8ba8c9')
+        : toonMat(col, { emissive: em, emissiveIntensity: 0.2 });
+      var trimMat = rar === 'legendary'
+        ? toonMat('#ffe85e', { emissive: '#a86b00', emissiveIntensity: 0.25 })
+        : toonMat('#ffd23f');
 
-      // Sculpted layered breastplate + central keel ridge
-      var chest = new THREE.Mesh(new THREE.CylinderGeometry(0.495, 0.39, 0.56, 18), plateMat);
-      chest.position.y = 1.15;
-      var keel = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.54, 0.12), trimMat);
-      keel.position.set(0, 1.15, 0.415);
-      var collar = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.06, 10, 24), trimMat);
+      var chest = addInk(new THREE.Mesh(new THREE.CylinderGeometry(0.515, 0.405, 0.56, 18), plateMat), 1.07, 1.07, 1.07);
+      chest.position.y = 1.11;
+      var keel = addInk(new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.54, 0.14), trimMat), 1.16);
+      keel.position.set(0, 1.11, 0.43);
+      var collar = addInk(new THREE.Mesh(new THREE.TorusGeometry(0.35, 0.075, 10, 22), trimMat), 1.08, 1.08, 1.25);
       collar.rotation.x = Math.PI / 2;
-      collar.position.set(0, 1.44, 0.02);
+      collar.position.set(0, 1.40, 0.02);
       armorSocket.add(chest, keel, collar);
 
-      // Glowing faceted chest emblem gem + gold bezel
-      var bezel = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.16, 0.06, 8), trimMat);
+      var bezel = addInk(new THREE.Mesh(new THREE.CylinderGeometry(0.165, 0.18, 0.075, 8), trimMat), 1.14, 1.25, 1.14);
       bezel.rotation.x = Math.PI / 2;
-      bezel.position.set(0, 1.18, 0.46);
-      var gem = new THREE.Mesh(
-        new THREE.OctahedronGeometry(rar === 'legendary' ? 0.13 : 0.105, 0),
-        mat(RARITY_LIGHT[rar], 0.12, 0.4, col, 0.7)
-      );
-      gem.position.set(0, 1.18, 0.49);
+      bezel.position.set(0, 1.15, 0.48);
+      var gem = addInk(new THREE.Mesh(
+        new THREE.OctahedronGeometry(rar === 'legendary' ? 0.15 : 0.12, 0),
+        new THREE.MeshBasicMaterial({ color: RARITY_LIGHT[rar] })
+      ), 1.22);
+      gem.position.set(0, 1.15, 0.52);
       armorSocket.add(bezel, gem);
 
-      // Hip tasset armor skirts (side plates)
-      [-0.36, 0.36].forEach(function (tx) {
-        var tas = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.32, 0.34), plateMat);
-        tas.position.set(tx, 0.62, 0.02);
-        tas.rotation.z = tx < 0 ? 0.24 : -0.24;
-        var tasRim = new THREE.Mesh(new THREE.BoxGeometry(0.175, 0.05, 0.36), trimMat);
-        tasRim.position.set(tx * 1.08, 0.47, 0.02);
+      [-0.39, 0.39].forEach(function (tx) {
+        var tas = addInk(new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.32, 0.36), plateMat), 1.14, 1.1, 1.1);
+        tas.position.set(tx, 0.60, 0.02);
+        tas.rotation.z = tx < 0 ? 0.25 : -0.25;
+        var tasRim = addInk(new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.065, 0.39), trimMat), 1.12, 1.2, 1.08);
+        tasRim.position.set(tx * 1.08, 0.45, 0.02);
         armorSocket.add(tas, tasRim);
       });
 
-      // Layered multi-lame sculpted shoulder pauldrons!
       [-1, 1].forEach(function (side) {
-        var sx = side * 0.57;
-        var rP = rar === 'legendary' || rar === 'epic' ? 0.29 : 0.24;
-        var p = new THREE.Mesh(new THREE.SphereGeometry(rP, 16, 14), plateMat);
-        p.scale.set(1.12, 0.88, 1.04);
-        p.position.set(sx, 1.39, 0);
+        var sx = side * 0.60;
+        var rP = rar === 'legendary' || rar === 'epic' ? 0.33 : 0.285;
+        var p = addInk(new THREE.Mesh(new THREE.SphereGeometry(rP, 16, 14), plateMat), 1.11);
+        p.scale.set(1.12, 0.90, 1.05);
+        p.position.set(sx, 1.35, 0);
         armorSocket.add(p);
 
-        var tr = new THREE.Mesh(new THREE.TorusGeometry(rP * 0.92, 0.036, 8, 22), trimMat);
+        var tr = addInk(new THREE.Mesh(new THREE.TorusGeometry(rP * 0.94, 0.048, 8, 20), trimMat), 1.08);
         tr.rotation.y = Math.PI / 2;
-        tr.position.set(sx * 0.91, 1.33, 0);
+        tr.position.set(sx * 0.90, 1.29, 0);
         armorSocket.add(tr);
 
-        var lame = new THREE.Mesh(new THREE.CylinderGeometry(rP * 0.82, rP * 0.96, 0.14, 14), plateMat);
-        lame.position.set(sx * 1.05, 1.24, 0);
+        var lame = addInk(new THREE.Mesh(new THREE.CylinderGeometry(rP * 0.84, rP * 0.98, 0.16, 14), plateMat), 1.1, 1.14, 1.1);
+        lame.position.set(sx * 1.05, 1.19, 0);
         lame.rotation.z = side * -0.35;
         armorSocket.add(lame);
 
         if (rar === 'epic' || rar === 'legendary') {
-          var sp = new THREE.Mesh(new THREE.ConeGeometry(0.068, 0.24, 6), trimMat);
-          sp.position.set(sx * 1.15, 1.56, 0);
-          sp.rotation.z = side * -0.45;
+          var sp = addInk(new THREE.Mesh(new THREE.ConeGeometry(0.095, 0.3, 6), trimMat), 1.22, 1.12, 1.22);
+          sp.position.set(sx * 1.18, 1.56, 0);
+          sp.rotation.z = side * -0.46;
           armorSocket.add(sp);
         }
       });
 
-      // Sync cape color & lighting glow cleanly to armor rarity
-      capeMat.color.set(rar === 'uncommon' ? '#1d4ed8' : col);
+      capeMat.color.set(rar === 'uncommon' ? '#e11d48' : col);
     }
 
     function buildWeapon(g) {
@@ -593,57 +660,54 @@
       var col = RARITY_HEX[rar];
       var em = RARITY_EMISSIVE[rar];
       var bladeMat = rar === 'uncommon'
-        ? mat('#dbe4ee', 0.2, 0.92)
-        : mat(rar === 'legendary' ? '#ffe878' : '#e8f5ff', 0.14, 0.94, col, rar === 'legendary' ? 0.65 : 0.36);
-      var hiltMat = mat('#5c3415', 0.65, 0.18);
-      var guardMat = mat(rar === 'uncommon' ? '#d4a33b' : col, 0.24, 0.86, em, 0.32);
+        ? toonMat('#eaf4ff')
+        : toonMat(rar === 'legendary' ? '#fff066' : '#f0f9ff', { emissive: col, emissiveIntensity: rar === 'legendary' ? 0.38 : 0.22 });
+      var hiltMat = toonMat('#854c20');
+      var guardMat = toonMat(rar === 'uncommon' ? '#ffd23f' : col, { emissive: em, emissiveIntensity: 0.2 });
 
       var wg = new THREE.Group();
-      wg.rotation.set(-0.26, 0.16, 0.34);
+      wg.rotation.set(-0.24, 0.16, 0.32);
 
       if (rar === 'uncommon') {
-        // Ornate steel spear with blue royal pennant!
-        var shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 1.72, 10), hiltMat);
+        var shaft = addInk(new THREE.Mesh(new THREE.CylinderGeometry(0.054, 0.054, 1.72, 10), hiltMat), 1.28, 1.03, 1.28);
         shaft.position.y = 0.56;
-        var collar = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.055, 0.1, 10), guardMat);
-        collar.position.y = 1.34;
-        var tip = new THREE.Mesh(new THREE.ConeGeometry(0.115, 0.44, 4), bladeMat);
-        tip.position.y = 1.58;
+        var collar = addInk(new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.082, 0.14, 10), guardMat), 1.2, 1.16, 1.2);
+        collar.position.y = 1.32;
+        var tip = addInk(new THREE.Mesh(new THREE.ConeGeometry(0.165, 0.52, 4), bladeMat), 1.2, 1.12, 1.2);
+        tip.position.y = 1.60;
         tip.rotation.y = Math.PI / 4;
-        var pen = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.16, 0.025), mat('#2563eb', 0.55, 0.05));
-        pen.position.set(0.16, 1.24, 0);
+        var pen = addInk(new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.22, 0.045), toonMat('#2563eb')), 1.1, 1.14, 1.5);
+        pen.position.set(0.20, 1.22, 0);
         wg.add(shaft, collar, tip, pen);
       } else if (rar === 'epic') {
-        // Blazing Double-Crescent War Halberd!
-        var hShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.046, 1.8, 10), hiltMat);
-        hShaft.position.y = 0.6;
-        var axeL = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.05, 6, 1, false, 0, Math.PI), bladeMat);
+        var hShaft = addInk(new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.064, 1.84, 10), hiltMat), 1.26, 1.03, 1.26);
+        hShaft.position.y = 0.62;
+        var axeL = addInk(new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.075, 6, 1, false, 0, Math.PI), bladeMat), 1.12, 1.38, 1.12);
         axeL.rotation.set(Math.PI / 2, 0, -Math.PI / 2);
-        axeL.position.set(0.2, 1.24, 0);
-        var axeR = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.18, 0.055), guardMat);
-        axeR.position.set(-0.15, 1.24, 0);
-        var topTip = new THREE.Mesh(new THREE.ConeGeometry(0.1, 0.42, 4), bladeMat);
+        axeL.position.set(0.24, 1.28, 0);
+        var axeR = addInk(new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.24, 0.08), guardMat), 1.14, 1.16, 1.3);
+        axeR.position.set(-0.18, 1.28, 0);
+        var topTip = addInk(new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.48, 4), bladeMat), 1.2, 1.12, 1.2);
         topTip.rotation.y = Math.PI / 4;
-        topTip.position.y = 1.62;
+        topTip.position.y = 1.70;
         wg.add(hShaft, axeL, axeR, topTip);
       } else {
-        // Rare Falcon Broadsword OR Legendary Radiant Greatsword
         var isLeg = rar === 'legendary';
-        var handle = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.04, 0.38, 10), hiltMat);
+        var handle = addInk(new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.058, 0.42, 10), hiltMat), 1.24, 1.08, 1.24);
         handle.position.y = -0.05;
-        var pommel = new THREE.Mesh(new THREE.OctahedronGeometry(0.088, 0), guardMat);
-        pommel.position.y = -0.25;
-        var guard = new THREE.Mesh(new THREE.BoxGeometry(isLeg ? 0.66 : 0.48, 0.1, 0.14), guardMat);
-        guard.position.y = 0.16;
-        var guardGem = new THREE.Mesh(new THREE.OctahedronGeometry(0.068, 0), mat(RARITY_LIGHT[rar], 0.12, 0.4, col, 0.75));
-        guardGem.position.set(0, 0.16, 0.08);
-        var blade = new THREE.Mesh(new THREE.BoxGeometry(isLeg ? 0.22 : 0.155, isLeg ? 1.44 : 1.12, 0.055), bladeMat);
-        blade.position.y = isLeg ? 0.92 : 0.74;
-        var fuller = new THREE.Mesh(new THREE.BoxGeometry(isLeg ? 0.06 : 0.045, isLeg ? 1.05 : 0.78, 0.07), guardMat);
-        fuller.position.y = isLeg ? 0.8 : 0.66;
-        var bTip = new THREE.Mesh(new THREE.ConeGeometry(isLeg ? 0.155 : 0.11, isLeg ? 0.36 : 0.26, 4), bladeMat);
+        var pommel = addInk(new THREE.Mesh(new THREE.OctahedronGeometry(isLeg ? 0.14 : 0.118, 0), guardMat), 1.2);
+        pommel.position.y = -0.28;
+        var guard = addInk(new THREE.Mesh(new THREE.BoxGeometry(isLeg ? 0.78 : 0.58, 0.14, 0.17), guardMat), 1.1, 1.2, 1.18);
+        guard.position.y = 0.18;
+        var guardGem = addInk(new THREE.Mesh(new THREE.OctahedronGeometry(isLeg ? 0.105 : 0.088, 0), new THREE.MeshBasicMaterial({ color: RARITY_LIGHT[rar] })), 1.24);
+        guardGem.position.set(0, 0.18, 0.11);
+        var blade = addInk(new THREE.Mesh(new THREE.BoxGeometry(isLeg ? 0.30 : 0.22, isLeg ? 1.48 : 1.16, 0.085), bladeMat), 1.13, 1.04, 1.38);
+        blade.position.y = isLeg ? 0.96 : 0.78;
+        var fuller = new THREE.Mesh(new THREE.BoxGeometry(isLeg ? 0.095 : 0.072, isLeg ? 1.06 : 0.8, 0.102), guardMat);
+        fuller.position.y = isLeg ? 0.82 : 0.70;
+        var bTip = addInk(new THREE.Mesh(new THREE.ConeGeometry(isLeg ? 0.21 : 0.155, isLeg ? 0.40 : 0.30, 4), bladeMat), 1.18, 1.14, 1.18);
         bTip.rotation.y = Math.PI / 4;
-        bTip.position.y = isLeg ? 1.8 : 1.42;
+        bTip.position.y = isLeg ? 1.88 : 1.49;
         wg.add(handle, pommel, guard, guardGem, blade, fuller, bTip);
       }
       weaponSocket.add(wg);
@@ -654,35 +718,36 @@
       var rar = g ? g.rarity : 'uncommon';
       var col = RARITY_HEX[rar];
       var em = RARITY_EMISSIVE[rar];
-      var bodyMat = rar === 'uncommon' ? mat('#8c5626', 0.64, 0.12) : mat(col, 0.24, 0.76, em, 0.28);
-      var rimMat = mat(rar === 'legendary' ? '#ffe57f' : '#d7e0eb', 0.22, 0.88, em, 0.25);
+      var bodyMat = rar === 'uncommon'
+        ? toonMat('#b86f30')
+        : toonMat(col, { emissive: em, emissiveIntensity: 0.22 });
+      var rimMat = toonMat(rar === 'legendary' ? '#ffe85e' : '#e6f0ff');
 
       var sg = new THREE.Group();
-      sg.rotation.set(-0.08, 0.46, 0.0);
+      sg.rotation.set(-0.08, 0.42, 0.0);
 
       if (rar === 'uncommon') {
-        var disk = new THREE.Mesh(new THREE.CylinderGeometry(0.43, 0.43, 0.085, 22), bodyMat);
+        var disk = addInk(new THREE.Mesh(new THREE.CylinderGeometry(0.47, 0.47, 0.11, 20), bodyMat), 1.08, 1.24, 1.08);
         disk.rotation.x = Math.PI / 2;
-        var ring = new THREE.Mesh(new THREE.TorusGeometry(0.43, 0.046, 10, 28), rimMat);
-        var boss = new THREE.Mesh(new THREE.SphereGeometry(0.115, 12, 10), rimMat);
-        boss.position.z = 0.06;
+        var ring = addInk(new THREE.Mesh(new THREE.TorusGeometry(0.47, 0.062, 10, 24), rimMat), 1.07, 1.07, 1.22);
+        var boss = addInk(new THREE.Mesh(new THREE.SphereGeometry(0.145, 12, 10), toonMat('#ffd23f')), 1.18);
+        boss.position.z = 0.08;
         sg.add(disk, ring, boss);
         for (var si = 0; si < 8; si++) {
           var sa = (si / 8) * Math.PI * 2;
-          var stud = new THREE.Mesh(new THREE.SphereGeometry(0.032, 6, 6), rimMat);
-          stud.position.set(Math.cos(sa) * 0.34, Math.sin(sa) * 0.34, 0.055);
+          var stud = addInk(new THREE.Mesh(new THREE.SphereGeometry(0.044, 6, 6), rimMat), 1.28);
+          stud.position.set(Math.cos(sa) * 0.37, Math.sin(sa) * 0.37, 0.07);
           sg.add(stud);
         }
       } else {
-        // Ornate Kite / Imperial Crest Shield with Heraldic Cross & Gem Boss
-        var plate = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.9, 0.09), bodyMat);
-        var frame = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.98, 0.062), rimMat);
-        frame.position.z = -0.028;
-        var vBar = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.84, 0.11), rimMat);
-        var hBar = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.09, 0.11), rimMat);
+        var frame = addInk(new THREE.Mesh(new THREE.BoxGeometry(0.84, 1.04, 0.095), rimMat), 1.09, 1.07, 1.28);
+        frame.position.z = -0.02;
+        var plate = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.90, 0.115), bodyMat);
+        var vBar = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.86, 0.135), rimMat);
+        var hBar = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.115, 0.135), rimMat);
         hBar.position.y = 0.08;
-        var crest = new THREE.Mesh(new THREE.OctahedronGeometry(0.145, 0), mat('#ffe685', 0.16, 0.88, '#8a5d00', 0.42));
-        crest.position.set(0, 0.08, 0.085);
+        var crest = addInk(new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), new THREE.MeshBasicMaterial({ color: RARITY_LIGHT[rar] })), 1.2);
+        crest.position.set(0, 0.08, 0.11);
         sg.add(frame, plate, vBar, hBar, crest);
       }
       shieldSocket.add(sg);
@@ -693,19 +758,19 @@
       var rar = g ? g.rarity : 'uncommon';
       var col = RARITY_HEX[rar];
       var em = RARITY_EMISSIVE[rar];
-      var bMat = rar === 'uncommon' ? mat('#5e3819', 0.68, 0.12) : mat(col, 0.28, 0.72, em, 0.22);
-      var cuffMat = rar === 'legendary' ? mat('#ffe57f', 0.22, 0.9) : mat('#d7b157', 0.28, 0.8);
+      var bMat = rar === 'uncommon' ? toonMat('#854c20') : toonMat(col, { emissive: em, emissiveIntensity: 0.2 });
+      var cuffMat = rar === 'legendary' ? toonMat('#ffe85e') : toonMat('#ffd23f');
 
-      [-0.21, 0.21].forEach(function (bx) {
-        var shin = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.148, 0.3, 14), bMat);
-        shin.position.set(bx, 0.24, 0);
-        var cuff = new THREE.Mesh(new THREE.TorusGeometry(0.158, 0.032, 8, 18), cuffMat);
+      [-0.22, 0.22].forEach(function (bx) {
+        var shin = addInk(new THREE.Mesh(new THREE.CylinderGeometry(0.185, 0.165, 0.29, 14), bMat), 1.12, 1.08, 1.12);
+        shin.position.set(bx, 0.23, 0);
+        var cuff = addInk(new THREE.Mesh(new THREE.TorusGeometry(0.182, 0.044, 8, 16), cuffMat), 1.12, 1.12, 1.28);
         cuff.rotation.x = Math.PI / 2;
-        cuff.position.set(bx, 0.37, 0);
-        var knee = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), cuffMat);
-        knee.position.set(bx, 0.4, 0.11);
-        var toe = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.155, 0.35), bMat);
-        toe.position.set(bx, 0.08, 0.09);
+        cuff.position.set(bx, 0.36, 0);
+        var knee = addInk(new THREE.Mesh(new THREE.SphereGeometry(0.125, 10, 8), cuffMat), 1.2);
+        knee.position.set(bx, 0.39, 0.13);
+        var toe = addInk(new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.185, 0.40), bMat), 1.13, 1.15, 1.1);
+        toe.position.set(bx, 0.09, 0.11);
         bootsSocket.add(shin, cuff, knee, toe);
       });
     }
@@ -716,36 +781,37 @@
       orbitingGem = null;
       var rar = g ? g.rarity : 'uncommon';
       var col = RARITY_HEX[rar];
+      var lt = RARITY_LIGHT[rar];
+      var dk = RARITY_DARK[rar];
+
       if (rar === 'uncommon') {
-        var smallGem = new THREE.Mesh(
-          new THREE.OctahedronGeometry(0.1, 0),
-          mat(RARITY_LIGHT[rar], 0.14, 0.4, col, 0.65)
-        );
-        smallGem.position.set(0.84, 1.9, 0.25);
+        var smallGem = addInk(new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.125, 0),
+          new THREE.MeshBasicMaterial({ color: lt })
+        ), 1.24);
+        smallGem.position.set(0.88, 1.92, 0.28);
         accessorySocket.add(smallGem);
         orbitingGem = smallGem;
       } else {
-        var ring = new THREE.Mesh(
-          new THREE.TorusGeometry(0.98, rar === 'legendary' ? 0.034 : 0.024, 10, 44),
-          mat(col, 0.18, 0.6, col, 0.56)
-        );
+        var ring = addInk(new THREE.Mesh(
+          new THREE.TorusGeometry(1.02, rar === 'legendary' ? 0.044 : 0.032, 10, 38),
+          new THREE.MeshBasicMaterial({ color: col })
+        ), 1.03, 1.03, 1.35);
         ring.rotation.x = Math.PI * 0.45;
-        ring.position.y = 1.28;
+        ring.position.y = 1.30;
         accessorySocket.add(ring);
-        var orb = new THREE.Mesh(
-          new THREE.OctahedronGeometry(rar === 'legendary' ? 0.15 : 0.115, 0),
-          mat(RARITY_LIGHT[rar], 0.1, 0.4, col, 0.8)
-        );
-        orb.position.set(0.98, 1.4, 0);
+        var orb = addInk(new THREE.Mesh(
+          new THREE.OctahedronGeometry(rar === 'legendary' ? 0.18 : 0.14, 0),
+          new THREE.MeshBasicMaterial({ color: lt })
+        ), 1.22);
+        orb.position.set(1.02, 1.44, 0);
         accessorySocket.add(orb);
         orbitingGem = orb;
       }
-      outerRim.material.emissive.set(col);
-      outerRim.material.emissiveIntensity = rar === 'uncommon' ? 0.2 : 0.46;
-      runeRingMat.color.set(RARITY_LIGHT[rar]);
-      runeRingMat.emissive.set(col);
-      sparkMat.color.set(RARITY_LIGHT[rar]);
-      rarityPoint.color.set(col);
+      bgDisc.material.color.set(dk);
+      bgRing.material.color.set(lt);
+      runeRingMat.color.set(lt);
+      sparkMat.color.set(rar === 'legendary' ? '#fff59d' : lt);
     }
 
     function applyLoadout(preset, gearById) {
@@ -758,9 +824,8 @@
       renderOnce();
     }
 
-    // Smooth touch/mouse drag horizontal turntable rotation
-    var yaw = 0.24;
-    var targetYaw = 0.24;
+    var yaw = 0.22;
+    var targetYaw = 0.22;
     var dragging = false;
     var lastX = 0;
 
@@ -799,32 +864,35 @@
       rafId = requestAnimationFrame(loop);
       var t = (now - t0) * 0.001;
       if (!dragging) {
-        yaw += (Math.sin(t * 0.52) * 0.22 + targetYaw - yaw) * 0.06;
+        yaw += (Math.sin(t * 0.65) * 0.22 + targetYaw - yaw) * 0.07;
       } else {
-        yaw += (targetYaw - yaw) * 0.22;
+        yaw += (targetYaw - yaw) * 0.24;
       }
       root.rotation.y = yaw;
-      bodyGroup.position.y = Math.sin(t * 2.3) * 0.032;
-      headGroup.rotation.z = Math.sin(t * 1.45) * 0.032;
-      // Gentle multi-segment waving cape physics!
-      capeSeg1.rotation.x = 0.08 + Math.sin(t * 2.9) * 0.065;
-      capeSeg2.rotation.x = 0.1 + Math.sin(t * 2.9 - 0.85) * 0.09;
-      capeSeg3.rotation.x = 0.06 + Math.sin(t * 2.9 - 1.7) * 0.12;
+      var bounce = Math.sin(t * 3.1);
+      bodyGroup.position.y = bounce * 0.042;
+      bodyGroup.scale.set(1.0 - bounce * 0.012, 1.0 + bounce * 0.016, 1.0 - bounce * 0.012);
+      headGroup.rotation.z = Math.sin(t * 1.8) * 0.048;
+      headGroup.rotation.x = Math.sin(t * 3.1 - 0.4) * 0.028;
+      capeSeg1.rotation.x = 0.09 + Math.sin(t * 3.2) * 0.08;
+      capeSeg2.rotation.x = 0.12 + Math.sin(t * 3.2 - 0.85) * 0.11;
+      capeSeg3.rotation.x = 0.08 + Math.sin(t * 3.2 - 1.7) * 0.14;
       if (orbitingGem) {
-        accessorySocket.rotation.y = t * 1.05;
-        orbitingGem.rotation.y = t * 2.4;
+        accessorySocket.rotation.y = t * 1.25;
+        orbitingGem.rotation.y = t * 2.8;
       }
-      // Subtle floating rising rarity spark particles
       for (var i = 0; i < sparkData.length; i++) {
         var sd = sparkData[i].d;
         var m = sparkData[i].mesh;
         var a = sd.angle + t * sd.speed;
+        var pulse = 0.72 + 0.35 * Math.sin(t * 4.5 + sd.phase);
         m.position.set(
           Math.cos(a) * sd.rad,
-          ((sd.baseY + t * 0.28 + sd.phase) % 2.45) + 0.18,
+          ((sd.baseY + t * 0.32 + sd.phase) % 2.55) + 0.22,
           Math.sin(a) * sd.rad
         );
-        m.rotation.y = t * 2.2 + sd.phase;
+        m.scale.set(sparkData[i].baseScale * 0.7 * pulse, sparkData[i].baseScale * 1.3 * pulse, sparkData[i].baseScale * 0.7 * pulse);
+        m.rotation.y = t * 2.8 + sd.phase;
       }
       renderer.render(scene, camera);
     }

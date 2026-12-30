@@ -33,12 +33,17 @@
   /* ---- DOM References ---- */
   var canvas = document.getElementById('game-canvas');
   var coinLayer = document.getElementById('coin-layer');
-  var titleScreen = document.getElementById('title-screen');
+  var introScreen = document.getElementById('intro-screen');
+  var introBarFill = document.getElementById('intro-bar-fill');
+  var introBarTrack = document.getElementById('intro-bar-track');
+  var introPctEl = document.getElementById('intro-pct');
+  var introStageEl = document.getElementById('intro-stage-text');
   var hudTop = document.getElementById('hud-top');
   var hudBottom = document.getElementById('hud-bottom');
-  var minimapDrawer = document.getElementById('minimap-drawer');
-  var minimapBackdrop = document.getElementById('minimap-backdrop');
-  var btnToggleMinimap = document.getElementById('btn-toggle-minimap');
+  var topMinimapCard = document.getElementById('top-minimap-card');
+  var minimapNavPop = document.getElementById('minimap-nav-pop');
+  var btnPlayerAvatar = document.getElementById('btn-player-avatar');
+  var avatarLoadoutDot = document.getElementById('avatar-loadout-dot');
   var dangerVignette = document.getElementById('danger-vignette');
   var dangerAlert = document.getElementById('danger-alert');
   var worldHud = document.getElementById('world-hud');
@@ -55,27 +60,37 @@
   var cityTypeEl = document.getElementById('city-type');
   var btnCityUpgrade = document.getElementById('btn-city-upgrade');
   var btnCityInfo = document.getElementById('btn-city-info');
-  var pauseOverlay = document.getElementById('pause-overlay');
   var endOverlay = document.getElementById('end-overlay');
   var goldEl = document.getElementById('gold-val');
   var gemsEl = document.getElementById('gems-val');
   var troopsEl = document.getElementById('troops-val');
   var castlesEl = document.getElementById('castles-val');
   var timerEl = document.getElementById('timer-val');
-  var btnWarcry = document.getElementById('btn-warcry');
-  var warcryLabel = document.getElementById('warcry-label');
-  var btnSpeed = document.getElementById('btn-speed');
-  var btnSound = document.getElementById('btn-sound');
-  var hexLoadoutBtn = document.getElementById('hex-loadout-btn');
-  var hexLoadoutIco = document.getElementById('hex-loadout-ico');
-  var hexLoadoutLbl = document.getElementById('hex-loadout-lbl');
+  var btnSoundEq = document.getElementById('btn-sound-eq');
+  var capitalMarker = document.getElementById('capital-marker');
+  var capitalMarkerArrow = document.getElementById('capital-marker-arrow');
+  var capitalMarkerDist = document.getElementById('capital-marker-dist');
 
   // Modals
   var preattackOverlay = document.getElementById('preattack-overlay');
   var equipmentOverlay = document.getElementById('equipment-overlay');
-  var kingdomOverlay = document.getElementById('kingdom-overlay');
   var castleInfoOverlay = document.getElementById('castle-info-overlay');
   var citiesOverlay = document.getElementById('cities-overlay');
+  var guildsOverlay = document.getElementById('guilds-overlay');
+  var rankingOverlay = document.getElementById('ranking-overlay');
+  var seasonResetOverlay = document.getElementById('season-reset-overlay');
+  var guildState = KS.loadGuildState();
+  var seasonState = KS.loadSeasonState();
+  var uiSocial = {
+    guildTab: 'mine',
+    editingGuild: false,
+    confirmDisband: false,
+    rankTab: 'kingdoms',
+    draftEmblem: KS.GUILD_EMBLEMS[0],
+    draftColor: KS.GUILD_COLORS[0],
+    draftPrivacy: 'open',
+  };
+  var seasonCheckTimer = 0;
 
   var audio = new window.SoundEngine();
 
@@ -91,24 +106,24 @@
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  if ('ACESFilmicToneMapping' in THREE) {
-    renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 0.94;
+  if ('NoToneMapping' in THREE) {
+    renderer.toneMapping = THREE.NoToneMapping;
+    renderer.toneMappingExposure = 1.0;
   }
   if ('SRGBColorSpace' in THREE) {
     renderer.outputColorSpace = THREE.SRGBColorSpace;
   }
 
   var scene = new THREE.Scene();
-  scene.fog = new THREE.FogExp2('#4b7fa8', 0.00018);
+  scene.fog = new THREE.FogExp2('#5589b5', 0.00013);
 
-  var camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 1.5, 9800);
+  var camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 1.5, 14000);
   var sunDir = new THREE.Vector3(0.58, 0.56, 0.42).normalize();
 
-  var hemiLight = new THREE.HemisphereLight('#9cd0f5', '#3d301d', 0.46);
+  var hemiLight = new THREE.HemisphereLight('#cfe8ff', '#5c7268', 0.84);
   scene.add(hemiLight);
 
-  var sunLight = new THREE.DirectionalLight('#ffebbd', 1.38);
+  var sunLight = new THREE.DirectionalLight('#fff4d6', 1.38);
   sunLight.position.set(160, 175, 130);
   sunLight.castShadow = true;
   sunLight.shadow.mapSize.set(1024, 1024);
@@ -122,7 +137,7 @@
   scene.add(sunLight);
   scene.add(sunLight.target);
 
-  var rimLight = new THREE.DirectionalLight('#4f9ce0', 0.3);
+  var rimLight = new THREE.DirectionalLight('#80c8ff', 0.50);
   rimLight.position.set(-140, 85, -160);
   scene.add(rimLight);
 
@@ -132,8 +147,16 @@
     sandstone: window.TextureFactory.createStoneTextures([212, 174, 118], '#9e7a48', 'rgba(112,74,24,0.32)', 202),
     slate: window.TextureFactory.createStoneTextures([128, 134, 142], '#4d545e', 'rgba(24,34,44,0.38)', 303),
     terrainDetail: window.TextureFactory.createTerrainDetailTexture(),
+    rockStrata: window.TextureFactory.createRockStrataTextures([158, 150, 138], [212, 204, 190], 707),
+    waterfall: window.TextureFactory.createWaterfallTexture(),
+    cloudPuff: window.TextureFactory.createCloudPuffTexture(),
+    mist: window.TextureFactory.createMistTexture(),
     cobble: window.TextureFactory.createCobbleTexture(),
-    chevron: window.TextureFactory.createChevronTexture(),
+    contactShadow: window.TextureFactory.createContactShadowTexture(),
+    dust: window.TextureFactory.createDustTexture(),
+    sparkStar: window.TextureFactory.createSparkStarTexture(),
+    shockwaveRing: window.TextureFactory.createShockwaveRingTexture(),
+    castleHalo: window.TextureFactory.createCastleHaloTexture(),
     glow: window.TextureFactory.createGlowSprite('rgba(255,250,210,1)', 'rgba(255,175,45,0.68)', 'rgba(255,110,10,0)'),
     smoke: window.TextureFactory.createGlowSprite('rgba(215,210,200,0.68)', 'rgba(140,136,130,0.38)', 'rgba(80,76,72,0)'),
     spark: window.TextureFactory.createGlowSprite('rgba(255,255,220,1)', 'rgba(255,195,55,0.85)', 'rgba(255,90,0,0)'),
@@ -152,8 +175,18 @@
   var oceanObj = window.WorldBuilder.createOcean(continent, sunDir);
   scene.add(oceanObj.mesh);
 
-  var natureGroup = window.WorldBuilder.createContinentNature(continent);
+  var riversObj = window.WorldBuilder.createRiversWater(continent, sunDir);
+  scene.add(riversObj.group);
+
+  var waterfallsObj = window.WorldBuilder.createWaterfalls(continent, texPack.waterfall, texPack.mist, texPack.rockStrata);
+  scene.add(waterfallsObj.group);
+
+  var natureObj = window.WorldBuilder.createContinentNature(continent, texPack.rockStrata);
+  var natureGroup = natureObj.group;
   scene.add(natureGroup);
+
+  var cloudsObj = window.WorldBuilder.createCloudsLayer(texPack.cloudPuff, continent);
+  scene.add(cloudsObj.group);
 
   var sharedMats = window.WorldBuilder.createSharedMaterials(texPack, FACTIONS);
   var bridgesGroup = window.WorldBuilder.createBridges(continent, sharedMats);
@@ -195,10 +228,17 @@
   scene.add(badgeGroup);
 
   /* ---- Selection Halo + Red Hex Target Outline (no static castle connector roads) ---- */
+  var selectHalo = new THREE.Group();
   var selectHaloGeo = new THREE.RingGeometry(3.4, 4.3, 6);
   selectHaloGeo.rotateX(-Math.PI / 2);
-  var selectHaloMat = new THREE.MeshBasicMaterial({ color: '#7cc6ff', side: THREE.DoubleSide, transparent: true, opacity: 0.92, depthWrite: false });
-  var selectHalo = new THREE.Mesh(selectHaloGeo, selectHaloMat);
+  var selectHaloMat = new THREE.MeshBasicMaterial({ color: '#9ee0ff', side: THREE.DoubleSide, transparent: true, opacity: 0.94, blending: THREE.AdditiveBlending, depthWrite: false });
+  var selectHaloInner = new THREE.Mesh(selectHaloGeo, selectHaloMat);
+  var selectAuraGeo = new THREE.PlaneGeometry(11.4, 11.4);
+  selectAuraGeo.rotateX(-Math.PI / 2);
+  var selectAuraMat = new THREE.MeshBasicMaterial({ map: texPack.castleHalo, color: '#3ea8ff', side: THREE.DoubleSide, transparent: true, opacity: 0.56, blending: THREE.AdditiveBlending, depthWrite: false });
+  var selectAura = new THREE.Mesh(selectAuraGeo, selectAuraMat);
+  selectAura.position.y = -0.04;
+  selectHalo.add(selectAura, selectHaloInner);
   selectHalo.visible = false;
   scene.add(selectHalo);
 
@@ -212,13 +252,249 @@
   var fxGroup = new THREE.Group();
   scene.add(fxGroup);
 
-  var arrowGeo = new THREE.BoxGeometry(0.12, 0.12, 1.35);
-  var arrowMat = new THREE.MeshBasicMaterial({ color: '#ffd966' });
+  /* ---- Bounded Recycled Particle Pool (max 280 sprites — silky smooth on Android) ---- */
+  var MAX_PARTICLES = 280;
+  var particlePool = [];
+  var particlePoolCursor = 0;
+  for (var ppi = 0; ppi < MAX_PARTICLES; ppi++) {
+    var pMat = new THREE.SpriteMaterial({
+      map: texPack.sparkStar,
+      transparent: true,
+      opacity: 0,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    var pSp = new THREE.Sprite(pMat);
+    pSp.visible = false;
+    pSp.renderOrder = 14;
+    fxGroup.add(pSp);
+    particlePool.push({
+      sprite: pSp,
+      active: false,
+      kind: 'spark',
+      vx: 0, vy: 0, vz: 0,
+      grav: 9.5,
+      drag: 0.0,
+      life: 0,
+      maxLife: 0.6,
+      startScale: 1,
+      endScale: 0.4,
+      baseOpacity: 1,
+    });
+  }
+
+  var MAX_SHOCKWAVES = 16;
+  var shockwaveGeoShared = new THREE.PlaneGeometry(2.6, 2.6);
+  shockwaveGeoShared.rotateX(-Math.PI / 2);
+  var shockwavePool = [];
+  var shockwaveCursor = 0;
+  for (var swi = 0; swi < MAX_SHOCKWAVES; swi++) {
+    var swMat = new THREE.MeshBasicMaterial({
+      map: texPack.shockwaveRing,
+      color: '#ffe066',
+      transparent: true,
+      opacity: 0,
+      side: THREE.DoubleSide,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    var swMesh = new THREE.Mesh(shockwaveGeoShared, swMat);
+    swMesh.visible = false;
+    swMesh.renderOrder = 13;
+    fxGroup.add(swMesh);
+    shockwavePool.push({ mesh: swMesh, active: false, life: 0, maxLife: 0.72, startScale: 1.4, maxScale: 10 });
+  }
+
+  /* ---- Subtle Ambient Sunlit Dust Motes Drifting Across Close-Up World ---- */
+  var AMBIENT_MOTE_COUNT = 44;
+  var activeMoteLimit = 28;
+  var ambientMotes = [];
+  for (var ami = 0; ami < AMBIENT_MOTE_COUNT; ami++) {
+    var amMat = new THREE.SpriteMaterial({
+      map: texPack.glow,
+      color: ami % 3 === 0 ? '#ffe9a6' : '#d8f1ff',
+      transparent: true,
+      opacity: 0.28,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    var amSp = new THREE.Sprite(amMat);
+    var amS = 0.5 + Math.random() * 0.75;
+    amSp.scale.set(amS, amS, 1);
+    amSp.renderOrder = 6;
+    fxGroup.add(amSp);
+    ambientMotes.push({
+      sprite: amSp,
+      ox: (Math.random() - 0.5) * 180,
+      oy: 4 + Math.random() * 28,
+      oz: (Math.random() - 0.5) * 180,
+      speed: 0.28 + Math.random() * 0.42,
+      phase: Math.random() * Math.PI * 2,
+    });
+  }
+
+  /* ---- Graphics Quality Presets (Low / Medium / High / Ultra — persisted in localStorage) ---- */
+  var GFX_KEY = 'arsh_gfx_quality_v1';
+  var GFX_PRESETS = {
+    low:    { label: 'منخفض', dprMax: 1.0,  shadows: false, shadowSize: 512,  envShadows: false, shadowRange: 110, drawDist: 4600,  fogScale: 1.45, treeDensity: 0.45, grassDensity: 0.0,  flowerDensity: 0.0,  reedDensity: 0.25, cloudDensity: 0.25, mistDensity: 0.0,  motes: 6,  windStrength: 0.45, bumpScale: 0.22, specBoost: 0.85 },
+    medium: { label: 'متوسط', dprMax: 1.25, shadows: false, shadowSize: 512,  envShadows: false, shadowRange: 125, drawDist: 7200,  fogScale: 1.15, treeDensity: 0.72, grassDensity: 0.30, flowerDensity: 0.30, reedDensity: 0.55, cloudDensity: 0.55, mistDensity: 0.45, motes: 16, windStrength: 0.8,  bumpScale: 0.32, specBoost: 1.10 },
+    high:   { label: 'عالي',  dprMax: 1.75, shadows: true,  shadowSize: 1024, envShadows: true,  shadowRange: 150, drawDist: 10500, fogScale: 1.0,  treeDensity: 1.0,  grassDensity: 0.65, flowerDensity: 0.70, reedDensity: 0.85, cloudDensity: 0.80, mistDensity: 0.80, motes: 28, windStrength: 1.0,  bumpScale: 0.44, specBoost: 1.35 },
+    ultra:  { label: 'فائق',  dprMax: 2.0,  shadows: true,  shadowSize: 2048, envShadows: true,  shadowRange: 190, drawDist: 14500, fogScale: 0.82, treeDensity: 1.0,  grassDensity: 1.0,  flowerDensity: 1.0,  reedDensity: 1.0,  cloudDensity: 1.0,  mistDensity: 1.0,  motes: 44, windStrength: 1.25, bumpScale: 0.58, specBoost: 1.65 },
+  };
+  var gfxQuality = 'high';
+  try {
+    var savedGfx = localStorage.getItem(GFX_KEY);
+    if (savedGfx && GFX_PRESETS[savedGfx]) gfxQuality = savedGfx;
+  } catch (e) {}
+
+  function syncGfxQualityButtons() {
+    var wrap = document.getElementById('gfx-quality-pills');
+    if (!wrap) return;
+    wrap.querySelectorAll('.gfx-pill').forEach(function (btn) {
+      btn.classList.toggle('active', btn.dataset.gfx === gfxQuality);
+    });
+  }
+
+  function applyGraphicsQuality(q, save) {
+    if (!GFX_PRESETS[q]) q = 'high';
+    gfxQuality = q;
+    var cfg = GFX_PRESETS[q];
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, cfg.dprMax));
+    renderer.shadowMap.enabled = !!cfg.shadows;
+    sunLight.castShadow = !!cfg.shadows;
+    if (cfg.shadows && (sunLight.shadow.mapSize.x !== cfg.shadowSize || sunLight.shadow.mapSize.y !== cfg.shadowSize)) {
+      if (sunLight.shadow.map) { sunLight.shadow.map.dispose(); sunLight.shadow.map = null; }
+      sunLight.shadow.mapSize.set(cfg.shadowSize, cfg.shadowSize);
+    }
+    sunLight.shadow.camera.left = -cfg.shadowRange;
+    sunLight.shadow.camera.right = cfg.shadowRange;
+    sunLight.shadow.camera.top = cfg.shadowRange;
+    sunLight.shadow.camera.bottom = -cfg.shadowRange;
+    sunLight.shadow.camera.updateProjectionMatrix();
+    renderer.shadowMap.needsUpdate = true;
+
+    camera.far = cfg.drawDist;
+    camera.updateProjectionMatrix();
+
+    if (terrainMesh && terrainMesh.material) terrainMesh.material.bumpScale = cfg.bumpScale;
+    natureObj.setQuality(cfg);
+    cloudsObj.setDensity(cfg.cloudDensity);
+    waterfallsObj.setMistDensity(cfg.mistDensity);
+    activeMoteLimit = cfg.motes;
+    if (oceanObj && oceanObj.material && oceanObj.material.uniforms.uSpecBoost) {
+      oceanObj.material.uniforms.uSpecBoost.value = cfg.specBoost;
+    }
+    if (save !== false) {
+      try { localStorage.setItem(GFX_KEY, q); } catch (e) {}
+    }
+    syncGfxQualityButtons();
+    applyDayNight(0);
+    return cfg;
+  }
+
+  /* ---- Smooth Day / Night Atmospheric Cycle (Dawn → Day → Golden Sunset → Starlit Night) ---- */
+  var DAY_CYCLE_SECONDS = 240;
+  var dayTime = 0.34; // Start in crisp bright sunlit morning/day sky!
+  var dayPaused = false;
+  var tmpColorA = new THREE.Color();
+  var tmpColorB = new THREE.Color();
+  var tmpSkyRefl = new THREE.Color();
+  var tmpSunCol = new THREE.Color();
+  var tmpFogCol = new THREE.Color();
+  var DAY_KEYS = [
+    { t: 0.00, zenith: '#0b1640', mid: '#1c3470', hor: '#2f5298', sun: '#9cc4ff', fog: '#1a2f5c', cloud: '#6b86be', hemiSky: '#5d84d4', hemiGnd: '#1d2740', sunInt: 0.26, hemiInt: 0.28, rimInt: 0.14, night: 0.90, exp: 1.0 },
+    { t: 0.18, zenith: '#2c48a6', mid: '#6e72c8', hor: '#ffba7a', sun: '#ffe0a0', fog: '#e6a878', cloud: '#ffdec2', hemiSky: '#ffc88c', hemiGnd: '#6b4d38', sunInt: 0.50, hemiInt: 0.38, rimInt: 0.16, night: 0.26, exp: 1.0 },
+    { t: 0.34, zenith: '#1978e8', mid: '#4ab8ff', hor: '#c9efff', sun: '#fff5cc', fog: '#7ec8f2', cloud: '#ffffff', hemiSky: '#c6eaff', hemiGnd: '#4f8249', sunInt: 0.56, hemiInt: 0.42, rimInt: 0.16, night: 0.00, exp: 1.0 },
+    { t: 0.56, zenith: '#1f7ee8', mid: '#56c2ff', hor: '#ffebc2', sun: '#fff2be', fog: '#8ad0f5', cloud: '#fffdf5', hemiSky: '#ccecff', hemiGnd: '#548248', sunInt: 0.54, hemiInt: 0.40, rimInt: 0.16, night: 0.00, exp: 1.0 },
+    { t: 0.76, zenith: '#2e3c8c', mid: '#a864b8', hor: '#ff9954', sun: '#ffc966', fog: '#de845e', cloud: '#ffd0a6', hemiSky: '#ffab78', hemiGnd: '#59362e', sunInt: 0.54, hemiInt: 0.34, rimInt: 0.16, night: 0.20, exp: 1.0 },
+    { t: 0.88, zenith: '#101d4f', mid: '#253c7c', hor: '#425898', sun: '#a8ccff', fog: '#2a3d72', cloud: '#748ec4', hemiSky: '#688ed8', hemiGnd: '#222b44', sunInt: 0.30, hemiInt: 0.30, rimInt: 0.14, night: 0.78, exp: 1.0 },
+    { t: 1.00, zenith: '#0b1640', mid: '#1c3470', hor: '#2f5298', sun: '#9cc4ff', fog: '#1a2f5c', cloud: '#6b86be', hemiSky: '#5d84d4', hemiGnd: '#1d2740', sunInt: 0.26, hemiInt: 0.28, rimInt: 0.14, night: 0.90, exp: 1.0 },
+  ];
+  var curCloudHex = '#f7fbff';
+  var curNightAmt = 0.0;
+
+  function lerpColorHex(out, aHex, bHex, f) {
+    tmpColorA.set(aHex);
+    tmpColorB.set(bHex);
+    return out.copy(tmpColorA).lerp(tmpColorB, f);
+  }
+
+  function applyDayNight(dt) {
+    if (!dayPaused && dt > 0) dayTime = (dayTime + dt / DAY_CYCLE_SECONDS) % 1.0;
+    var k0 = DAY_KEYS[0], k1 = DAY_KEYS[1];
+    for (var i = 0; i < DAY_KEYS.length - 1; i++) {
+      if (dayTime >= DAY_KEYS[i].t && dayTime <= DAY_KEYS[i + 1].t) {
+        k0 = DAY_KEYS[i];
+        k1 = DAY_KEYS[i + 1];
+        break;
+      }
+    }
+    var span = Math.max(0.0001, k1.t - k0.t);
+    var f = (dayTime - k0.t) / span;
+    curNightAmt = k0.night + (k1.night - k0.night) * f;
+
+    // Smooth realistic sun/moon elevation arc across sky
+    var sunAngle = (dayTime - 0.17) * Math.PI * 2;
+    var sunElev = Math.sin(sunAngle);
+    var sunHoriz = Math.cos(sunAngle);
+    sunDir.set(sunHoriz * 0.85, Math.max(0.14, Math.abs(sunElev) * 0.78 + 0.14), 0.44).normalize();
+    var moonDir = new THREE.Vector3(-sunHoriz * 0.85, Math.max(0.28, 0.56 - sunElev * 0.3), -0.44).normalize();
+
+    var skyU = skyDome.material.uniforms;
+    skyU.uSunDir.value.copy(sunDir);
+    skyU.uMoonDir.value.copy(moonDir);
+    lerpColorHex(skyU.uZenith.value, k0.zenith, k1.zenith, f);
+    lerpColorHex(skyU.uMidSky.value, k0.mid, k1.mid, f);
+    lerpColorHex(skyU.uHorizon.value, k0.hor, k1.hor, f);
+    lerpColorHex(tmpSunCol, k0.sun, k1.sun, f);
+    skyU.uSunColor.value.copy(tmpSunCol);
+    skyU.uNightAmt.value = curNightAmt;
+    skyU.uTime.value = clockT;
+
+    sunLight.color.copy(tmpSunCol);
+    sunLight.intensity = k0.sunInt + (k1.sunInt - k0.sunInt) * f;
+    lerpColorHex(hemiLight.color, k0.hemiSky, k1.hemiSky, f);
+    lerpColorHex(hemiLight.groundColor, k0.hemiGnd, k1.hemiGnd, f);
+    hemiLight.intensity = k0.hemiInt + (k1.hemiInt - k0.hemiInt) * f;
+    rimLight.intensity = k0.rimInt + (k1.rimInt - k0.rimInt) * f;
+    if ('toneMappingExposure' in renderer) {
+      renderer.toneMappingExposure = k0.exp + (k1.exp - k0.exp) * f;
+    }
+
+    lerpColorHex(tmpFogCol, k0.fog, k1.fog, f);
+    scene.fog.color.copy(tmpFogCol);
+
+    lerpColorHex(tmpSkyRefl, k0.mid, k1.mid, f);
+    var oU = oceanObj.material.uniforms;
+    oU.uSunDir.value.copy(sunDir);
+    oU.uSunColor.value.copy(tmpSunCol);
+    oU.uSkyRefl.value.copy(tmpSkyRefl);
+    oU.uFogColor.value.copy(tmpFogCol);
+    oU.uNightAmt.value = curNightAmt;
+
+    var cfg = GFX_PRESETS[gfxQuality] || GFX_PRESETS.high;
+    riversObj.update(clockT, sunDir, tmpSunCol, tmpSkyRefl, curNightAmt, cfg.specBoost);
+
+    lerpColorHex(tmpColorA, k0.cloud, k1.cloud, f);
+    curCloudHex = '#' + tmpColorA.getHexString();
+  }
+
+  var gfxPillsWrap = document.getElementById('gfx-quality-pills');
+  if (gfxPillsWrap) {
+    gfxPillsWrap.addEventListener('click', function (ev) {
+      var btn = ev.target && ev.target.closest ? ev.target.closest('.gfx-pill') : null;
+      if (!btn || !btn.dataset.gfx) return;
+      applyGraphicsQuality(btn.dataset.gfx, true);
+      audio.select();
+      showToast('جودة الرسوميات: ' + GFX_PRESETS[gfxQuality].label);
+    });
+  }
+  applyGraphicsQuality(gfxQuality, false);
 
   /* ---- Game State & Meta Systems ---- */
   var freshInitialWorld = true;
   var state = {
-    mode: 'title',
+    mode: 'intro',
     diff: 'normal',
     speed: 1,
     elapsed: 0,
@@ -233,8 +509,6 @@
     targetId: -1,
     upgrades: { def: 0, gen: 0, atk: 0 },
     meta: KS.createMetaState(),
-    warcryTimer: 0,
-    warcryCooldown: 0,
     autoRotate: false,
     countsByOwner: [0, 0, 0, 0, 0, 0, 0],
     troopsByOwner: [0, 0, 0, 0, 0, 0, 0],
@@ -242,7 +516,6 @@
     aiGold: [0, 0, 200, 200, 200, 200, 200],
     armies: [],
     particles: [],
-    arrows: [],
     shockwaves: [],
     dirtyOverlay: false,
     overlayTimer: 0,
@@ -255,7 +528,6 @@
     minimapTimer: 0,
     hudTimer: 0,
     activeGearSlot: 'weapon',
-    activeKingdomTab: 'skills',
     citiesSort: 'level',
     citiesQuery: '',
     preattackCtx: { srcId: -1, tgtId: -1 },
@@ -285,12 +557,12 @@
     pitch: 0.94,
     goalPitch: 0.94,
     minDist: 32,
-    maxDist: 5600,
+    maxDist: 7600,
   };
 
   function getWorldOverviewDist() {
     var aspect = Math.max(0.42, window.innerWidth / Math.max(1, window.innerHeight));
-    return aspect < 0.72 ? Math.round(2520 / (aspect * 1.05)) : 2650;
+    return aspect < 0.72 ? Math.round(3380 / (aspect * 1.05)) : 3520;
   }
 
   function clampCamTarget() {
@@ -311,8 +583,41 @@
   }
 
   var lastWorldPinsHtml = '';
+  var worldModeActive = false;
+  var worldPinPool = {};
+  var lastAppliedNear = camera.near;
+  var lastAppliedFar = camera.far;
+  var lastShadowEnabled = true;
+
+  function getOrCreateWorldPin(key, className, text, capId, titleText) {
+    var el = worldPinPool[key];
+    if (!el) {
+      el = document.createElement(capId !== null ? 'button' : 'div');
+      if (capId !== null) {
+        el.type = 'button';
+        el.dataset.capId = String(capId);
+      }
+      el.className = className;
+      el.textContent = text;
+      if (titleText) el.title = titleText;
+      worldPinsLayer.appendChild(el);
+      worldPinPool[key] = el;
+    } else if (capId !== null && el.dataset.capId !== String(capId)) {
+      el.dataset.capId = String(capId);
+    }
+    return el;
+  }
+
   function updateWorldOverlay() {
-    var isWorld = state.mode === 'playing' && cam.dist > 540;
+    // Smooth hysteresis so zooming near the cutoff never strobes between world & close-up mode
+    if (state.mode !== 'playing') {
+      worldModeActive = false;
+    } else if (!worldModeActive && cam.dist > 560) {
+      worldModeActive = true;
+    } else if (worldModeActive && cam.dist < 510) {
+      worldModeActive = false;
+    }
+    var isWorld = worldModeActive;
     worldHud.classList.toggle('hidden', !isWorld);
     worldPinsLayer.classList.toggle('hidden', !isWorld);
     if (isWorld) {
@@ -325,46 +630,131 @@
     if (!isWorld) return;
     worldCoordVal.textContent = Math.round(cam.tx + continent.halfW) + ' ; ' + Math.round(cam.tz + continent.halfD);
 
-    var html = '';
+    // Reuse persistent DOM pin nodes via GPU-composited translate3d (zero 60Hz innerHTML teardown/flicker!)
+    var activeKeys = {};
+    var placedPins = [];
+    var W = window.innerWidth, H = window.innerHeight;
     Object.keys(continent.capitalIndices).forEach(function (ok) {
       var cid = continent.capitalIndices[ok];
       var sc = projectToScreen(continent.x[cid], continent.y[cid] + 5, continent.z[cid]);
       if (!sc.visible) return;
-      var px = Math.max(46, Math.min(window.innerWidth - 46, Math.round(sc.x)));
-      var py = Math.max(196, Math.min(window.innerHeight - 230, Math.round(sc.y)));
+      var px = Math.max(46, Math.min(W - 46, Math.round(sc.x)));
+      var py = Math.max(196, Math.min(H - 230, Math.round(sc.y)));
+      placedPins.push([px, py, 64, 24]);
       var cls = ok === '1' ? 'player' : 'enemy';
       var txt = ok === '1' ? '👑 عاصمتك' : '⚑ ' + FACTIONS[Number(ok)].name.split(' ')[1];
-      html += '<button type="button" class="world-pin ' + cls + '" data-cap-id="' + cid + '" style="left:' + px + 'px;top:' + py + 'px">' + txt + '</button>';
+      var key = 'cap_' + ok;
+      activeKeys[key] = 1;
+      var el = getOrCreateWorldPin(key, 'world-pin ' + cls, txt, cid, null);
+      el.classList.remove('hidden');
+      el.style.transform = 'translate3d(' + px + 'px,' + py + 'px,0) translate(-50%,-100%)';
     });
     if (continent.bridges) {
-      continent.bridges.forEach(function (b, idx) {
+      continent.bridges.forEach(function (b, bIdx) {
+        // Show only major sea crossings & Atlantic viaducts when zoomed far out so pins stay clean & non-overlapping
+        if (!b.major && b.kind !== 'atlantic') return;
         var mx = (b.x1 + b.x2) * 0.5;
         var mz = (b.z1 + b.z2) * 0.5;
         var sc = projectToScreen(mx, 3.5, mz);
-        if (!sc.visible || sc.x < 40 || sc.x > window.innerWidth - 40 || sc.y < 192 || sc.y > window.innerHeight - 235) return;
-        if (idx >= 3) return;
-        html += '<div class="world-pin bridge" style="left:' + Math.round(sc.x) + 'px;top:' + Math.round(sc.y) + 'px">🌉 جسر</div>';
+        if (!sc.visible || sc.x < 28 || sc.x > W - 28 || sc.y < 182 || sc.y > H - 210) return;
+        var bx = Math.round(sc.x), by = Math.round(sc.y);
+        var overlaps = false;
+        for (var pi = 0; pi < placedPins.length; pi++) {
+          var pp = placedPins[pi];
+          if (Math.abs(bx - pp[0]) < (pp[2] * 0.5 + 22) && Math.abs(by - pp[1]) < (pp[3] * 0.5 + 14)) {
+            overlaps = true;
+            break;
+          }
+        }
+        if (overlaps) return;
+        placedPins.push([bx, by, 28, 16]);
+        var bkey = 'br_' + bIdx;
+        activeKeys[bkey] = 1;
+        var bel = getOrCreateWorldPin(bkey, 'world-pin bridge', '🌉', null, b.label);
+        bel.classList.remove('hidden');
+        bel.style.transform = 'translate3d(' + bx + 'px,' + by + 'px,0) translate(-50%,-100%)';
       });
     }
-    if (html !== lastWorldPinsHtml) {
-      lastWorldPinsHtml = html;
-      worldPinsLayer.innerHTML = html;
+    Object.keys(worldPinPool).forEach(function (pk) {
+      if (!activeKeys[pk]) worldPinPool[pk].classList.add('hidden');
+    });
+    if (lastWorldPinsHtml) {
+      lastWorldPinsHtml = '';
     }
+  }
+
+  /* ---- Floating Off-Screen Main Capital Directional Marker ---- */
+  function updateCapitalMarker() {
+    if (!capitalMarker) return;
+    // Never overlap the world-view 👑 عاصمتك pin when zoomed out!
+    if (state.mode !== 'playing' || worldModeActive || !equipmentOverlay.classList.contains('hidden') ||
+        !citiesOverlay.classList.contains('hidden') ||
+        !guildsOverlay.classList.contains('hidden') ||
+        !rankingOverlay.classList.contains('hidden') ||
+        !seasonResetOverlay.classList.contains('hidden') ||
+        !preattackOverlay.classList.contains('hidden') || !castleInfoOverlay.classList.contains('hidden')) {
+      capitalMarker.classList.add('hidden');
+      return;
+    }
+    var capId = continent.capitalIndices[CG.OWNER_PLAYER] || 0;
+    var cx = continent.x[capId], cy = continent.y[capId] + 2.5, cz = continent.z[capId];
+    var W = window.innerWidth, H = window.innerHeight;
+    var proj = new THREE.Vector3(cx, cy, cz).project(camera);
+    var sx = (proj.x * 0.5 + 0.5) * W;
+    var sy = (-proj.y * 0.5 + 0.5) * H;
+    var behind = proj.z > 1 || proj.z < -1;
+    var cityCardOpen = cityCard && !cityCard.classList.contains('hidden');
+    var hintVisible = gestureHint && !gestureHint.classList.contains('hidden');
+    var safeTop = hintVisible ? 182 : 132, safeBottom = cityCardOpen ? 168 : 88, safeSide = 28;
+    var onScreen = !behind && sx >= safeSide && sx <= W - safeSide && sy >= safeTop && sy <= H - safeBottom;
+    if (onScreen) {
+      capitalMarker.classList.add('hidden');
+      return;
+    }
+
+    var centerX = W * 0.5, centerY = (safeTop + (H - safeBottom)) * 0.5;
+    var dx = sx - centerX, dy = sy - centerY;
+    if (behind) { dx = -dx; dy = -dy; }
+    var len = Math.hypot(dx, dy);
+    if (len < 0.001) { dx = 0; dy = -1; len = 1; }
+    dx /= len; dy /= len;
+
+    var halfBoxW = Math.max(40, W * 0.5 - 42);
+    var halfBoxH = Math.max(60, (H - safeBottom - safeTop) * 0.5 - 24);
+    var tx = Math.abs(dx) > 0.001 ? halfBoxW / Math.abs(dx) : 1e6;
+    var ty = Math.abs(dy) > 0.001 ? halfBoxH / Math.abs(dy) : 1e6;
+    var edgeT = Math.min(tx, ty);
+    var px = Math.max(42, Math.min(W - 42, centerX + dx * edgeT));
+    var py = Math.max(safeTop + 26, Math.min(H - safeBottom - 24, centerY + dy * edgeT));
+
+    capitalMarker.style.transform = 'translate3d(' + Math.round(px) + 'px,' + Math.round(py) + 'px,0) translate(-50%,-50%)';
+    if (capitalMarkerArrow) {
+      var deg = (Math.atan2(dy, dx) * 180) / Math.PI;
+      capitalMarkerArrow.style.transform = 'translate(-50%, -50%) rotate(' + deg.toFixed(1) + 'deg) translateX(35px)';
+    }
+    if (capitalMarkerDist) {
+      var distW = Math.round(Math.hypot(cx - cam.tx, cz - cam.tz));
+      capitalMarkerDist.textContent = distW >= 1000 ? (distW / 1000).toFixed(1) + 'k' : String(distW);
+    }
+    capitalMarker.classList.remove('hidden');
   }
 
   function updateRadialMenuPosition() {
     var show = state.mode === 'playing' && state.radialId >= 0 &&
       preattackOverlay.classList.contains('hidden') &&
       equipmentOverlay.classList.contains('hidden') &&
-      kingdomOverlay.classList.contains('hidden') &&
       castleInfoOverlay.classList.contains('hidden') &&
-      citiesOverlay.classList.contains('hidden');
+      citiesOverlay.classList.contains('hidden') &&
+      guildsOverlay.classList.contains('hidden') &&
+      rankingOverlay.classList.contains('hidden') &&
+      seasonResetOverlay.classList.contains('hidden');
     if (!show) {
       radialMenu.classList.add('hidden');
       return;
     }
     var id = state.radialId;
-    var sc = projectToScreen(continent.x[id], continent.y[id] + 3.0, continent.z[id]);
+    var liftM = KS.castleGrowthMult(continent.level[id]);
+    var sc = projectToScreen(continent.x[id], continent.y[id] + 2.6 * liftM, continent.z[id]);
     if (!sc.visible) {
       radialMenu.classList.add('hidden');
       return;
@@ -376,9 +766,29 @@
     radialMenu.classList.remove('hidden');
 
     var isEnemy = continent.owner[id] !== CG.OWNER_PLAYER;
-    document.getElementById('rad-scout').style.opacity = isEnemy ? '1' : '0.45';
-    document.getElementById('rad-scout').disabled = !isEnemy;
-    document.getElementById('rad-attack').querySelector('.hex-lbl').textContent = isEnemy ? 'هجوم' : 'تعزيز';
+    var radScout = document.getElementById('rad-scout');
+    var radUpg = document.getElementById('rad-upgrade');
+    var radCost = document.getElementById('rad-upg-cost');
+    if (isEnemy) {
+      radScout.classList.remove('hidden');
+      radScout.style.opacity = '1';
+      radScout.disabled = false;
+      if (radUpg) radUpg.classList.add('hidden');
+    } else {
+      radScout.classList.add('hidden');
+      if (radUpg) {
+        radUpg.classList.remove('hidden');
+        var lv = continent.level[id];
+        var maxed = lv >= KS.MAX_CASTLE_LEVEL;
+        var cost = KS.upgradeCostForLevel(lv);
+        var canAfford = !maxed && state.gold >= cost;
+        radUpg.classList.toggle('maxed', maxed);
+        radUpg.classList.toggle('cant-afford', !maxed && !canAfford);
+        radUpg.disabled = maxed;
+        if (radCost) radCost.textContent = maxed ? 'أقصى' : KS.formatCompact(cost, false);
+      }
+    }
+    document.getElementById('rad-attack').querySelector('.hex-lbl').textContent = 'هجوم';
   }
 
   function updateCamera(dt) {
@@ -410,14 +820,41 @@
     );
     camera.lookAt(cam.tx, ty + 1.5, cam.tz);
 
-    sunLight.position.set(cam.tx + 95, ty + 110, cam.tz + 75);
-    sunLight.target.position.set(cam.tx, ty, cam.tz);
-    sunLight.target.updateMatrixWorld();
+    // Keep sky dome centered on camera horizontally so it never clips at far map edges/zooms
+    skyDome.position.set(cam.tx, 0, cam.tz);
 
-    farCastles.capBeams.visible = cam.dist > 195;
-    scene.fog.density = cam.dist > 580 ? 0.00006 : 0.00028;
+    // Dynamic near/far planes: keeps far/near ratio < ~110:1 at ALL zoom levels (eliminates mobile WebGL Z-fighting!)
+    var cfgF = GFX_PRESETS[gfxQuality] || GFX_PRESETS.high;
+    var targetNear = Math.max(1.5, Math.min(240, cam.dist * 0.032));
+    var targetFar = Math.max(9200, cam.dist * 2.5 + 3200);
+    if (Math.abs(targetNear - lastAppliedNear) > lastAppliedNear * 0.015 || Math.abs(targetFar - lastAppliedFar) > lastAppliedFar * 0.015) {
+      camera.near = lastAppliedNear = targetNear;
+      camera.far = lastAppliedFar = targetFar;
+      camera.updateProjectionMatrix();
+    }
+
+    // Texel-snap directional shadow frustum & disable close-up shadows smoothly when zoomed far out
+    var wantShadow = !!cfgF.shadows && (lastShadowEnabled ? cam.dist < 540 : cam.dist < 460);
+    if (wantShadow !== lastShadowEnabled) {
+      lastShadowEnabled = wantShadow;
+      sunLight.castShadow = wantShadow;
+    }
+    if (wantShadow) {
+      var texelStep = (cfgF.shadowRange * 2) / Math.max(256, cfgF.shadowSize);
+      var snapX = Math.round(cam.tx / texelStep) * texelStep;
+      var snapZ = Math.round(cam.tz / texelStep) * texelStep;
+      sunLight.position.set(snapX + sunDir.x * 165, ty + sunDir.y * 165 + 22, snapZ + sunDir.z * 165);
+      sunLight.target.position.set(snapX, ty, snapZ);
+      sunLight.target.updateMatrixWorld();
+    }
+
+    // Smoothly transition fog density across dist 320 -> 920 (eliminates instant 4.3x fog flash!)
+    var fogT = Math.max(0, Math.min(1, (cam.dist - 320) / 600));
+    fogT = fogT * fogT * (3 - 2 * fogT);
+    scene.fog.density = (0.00024 + (0.000055 - 0.00024) * fogT) * cfgF.fogScale;
+    farCastles.capBeams.visible = cam.dist > (farCastles.capBeams.visible ? 175 : 215);
     if (minimapZoomTag) {
-      minimapZoomTag.textContent = cam.dist > 540 ? 'عرض القارة' : '10,000 قلعة';
+      minimapZoomTag.textContent = worldModeActive ? 'عرض القارة' : '10,000 قلعة';
     }
   }
 
@@ -461,17 +898,71 @@
     setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 1320);
   }
 
-  /* ---- Collapsible Top Minimap Drawer Helper ---- */
+  /* ---- Always-Visible Top Minimap Quick-Jump Popover Helper ---- */
   function setMinimapOpen(open) {
     state.minimapOpen = !!open && state.mode === 'playing';
-    minimapDrawer.classList.toggle('hidden', !state.minimapOpen);
-    minimapBackdrop.classList.toggle('hidden', !state.minimapOpen);
-    btnToggleMinimap.classList.toggle('active', state.minimapOpen);
+    if (minimapNavPop) minimapNavPop.classList.toggle('hidden', !state.minimapOpen);
+    if (topMinimapCard) topMinimapCard.setAttribute('aria-expanded', state.minimapOpen ? 'true' : 'false');
     if (state.minimapOpen) {
       state.radialId = -1;
       updateRadialMenuPosition();
       renderMinimap();
     }
+  }
+
+  /* ---- 10-Second Animated Intro & Loading Screen Controller ---- */
+  var INTRO_DURATION_MS = 10000;
+  var INTRO_STAGES = [
+    { at: 0,  text: 'جاري تجهيز الخريطة...' },
+    { at: 28, text: 'جاري إعداد القلاع...' },
+    { at: 62, text: 'جاري تجهيز القوات...' },
+    { at: 90, text: 'جاهز للمعركة...' },
+  ];
+  var introElapsedMs = 0;
+  var introDone = false;
+
+  function applyIntroProgress(pct) {
+    var p = Math.max(0, Math.min(100, pct));
+    if (introBarFill) introBarFill.style.width = p.toFixed(1) + '%';
+    if (introBarTrack) introBarTrack.setAttribute('aria-valuenow', String(Math.round(p)));
+    if (introPctEl) introPctEl.textContent = Math.round(p) + '%';
+    var stageText = INTRO_STAGES[0].text;
+    for (var i = 0; i < INTRO_STAGES.length; i++) {
+      if (p >= INTRO_STAGES[i].at) stageText = INTRO_STAGES[i].text;
+    }
+    if (introStageEl && introStageEl.textContent !== stageText) introStageEl.textContent = stageText;
+  }
+
+  function startIntro() {
+    introElapsedMs = 0;
+    introDone = false;
+    state.mode = 'intro';
+    if (introScreen) {
+      introScreen.classList.remove('hidden');
+      introScreen.classList.remove('fade-out');
+    }
+    hudTop.classList.add('hidden');
+    hudBottom.classList.add('hidden');
+    applyIntroProgress(0);
+  }
+
+  function finishIntroAndPlay(immediate) {
+    if (introDone) return;
+    introDone = true;
+    applyIntroProgress(100);
+    if (immediate) {
+      if (introScreen) {
+        introScreen.classList.add('hidden');
+        introScreen.classList.remove('fade-out');
+      }
+      resetMatch(false);
+      return;
+    }
+    if (introScreen) introScreen.classList.add('fade-out');
+    resetMatch(false);
+    setTimeout(function () {
+      if (introScreen && state.mode !== 'intro') introScreen.classList.add('hidden');
+    }, 480);
   }
 
   /* ---- Red Edge Danger Warning Helper (Enemy Attack / Scout) ---- */
@@ -574,12 +1065,14 @@
       if (a.ribbon) { ribbonGroup.remove(a.ribbon.mesh); a.ribbon.dispose(); }
     });
     state.armies = [];
-    state.particles.forEach(function (p) { fxGroup.remove(p.sprite); p.sprite.material.dispose(); });
-    state.particles = [];
-    state.arrows.forEach(function (ar) { fxGroup.remove(ar.mesh); });
-    state.arrows = [];
-    state.shockwaves.forEach(function (sw) { fxGroup.remove(sw.mesh); sw.mesh.geometry.dispose(); sw.mesh.material.dispose(); });
-    state.shockwaves = [];
+    for (var pi0 = 0; pi0 < particlePool.length; pi0++) {
+      particlePool[pi0].active = false;
+      particlePool[pi0].sprite.visible = false;
+    }
+    for (var si0 = 0; si0 < shockwavePool.length; si0++) {
+      shockwavePool[si0].active = false;
+      shockwavePool[si0].mesh.visible = false;
+    }
   }
 
   /* ---- Reset / Start New Battle ---- */
@@ -611,8 +1104,6 @@
     state.targetId = -1;
     state.upgrades = { def: 0, gen: 0, atk: 0 };
     state.meta = KS.createMetaState();
-    state.warcryTimer = 0;
-    state.warcryCooldown = 0;
     state.simCursor = 0;
     state.aiCooldowns = [0, 0, 1.8, 2.2, 2.6, 3.0, 3.4];
     state.aiUpgradeCooldowns = [0, 0, 12, 14, 16, 18, 20];
@@ -623,12 +1114,14 @@
     dangerAlert.classList.add('hidden');
     setMinimapOpen(false);
     recountAll();
-    updateHexLoadoutBtn();
+    updateAvatarLoadoutDot();
 
     if (!keepTitle) {
       state.mode = 'playing';
-      titleScreen.classList.add('hidden');
-      pauseOverlay.classList.add('hidden');
+      if (introScreen) {
+        introScreen.classList.add('hidden');
+        introScreen.classList.remove('fade-out');
+      }
       endOverlay.classList.add('hidden');
       hudTop.classList.remove('hidden');
       hudBottom.classList.remove('hidden');
@@ -668,75 +1161,122 @@
   }
 
   /* ---- VFX: Capture Burst, Fire Arrows, Shockwaves ---- */
-  function spawnBurst(wx, wy, wz, colorHex, count, scale) {
-    if (state.particles.length > 96) return;
-    var n = count || 12;
+  /* ---- VFX: Capture Burst & Shockwaves ---- */
+  function allocParticle() {
+    for (var i = 0; i < MAX_PARTICLES; i++) {
+      var idx = (particlePoolCursor + i) % MAX_PARTICLES;
+      if (!particlePool[idx].active) {
+        particlePoolCursor = (idx + 1) % MAX_PARTICLES;
+        return particlePool[idx];
+      }
+    }
+    var fallback = particlePool[particlePoolCursor];
+    particlePoolCursor = (particlePoolCursor + 1) % MAX_PARTICLES;
+    return fallback;
+  }
+
+  function spawnDustPuff(wx, wy, wz, count, scale) {
+    var n = count || 1;
     for (var i = 0; i < n; i++) {
-      var isSmoke = i % 3 === 0;
-      var mat = new THREE.SpriteMaterial({
-        map: isSmoke ? texPack.smoke : texPack.spark,
-        color: isSmoke ? '#e6decb' : colorHex,
-        transparent: true,
-        blending: isSmoke ? THREE.NormalBlending : THREE.AdditiveBlending,
-        depthWrite: false,
-      });
-      var sp = new THREE.Sprite(mat);
-      sp.position.set(wx, wy + 1.4, wz);
-      var s = (scale || 1.2) * (0.7 + Math.random() * 0.8);
-      sp.scale.set(s, s, 1);
-      fxGroup.add(sp);
-      var ang = Math.random() * Math.PI * 2;
-      var spd = 2.5 + Math.random() * 6.5;
-      state.particles.push({
-        sprite: sp,
-        vx: Math.cos(ang) * spd,
-        vy: 3.5 + Math.random() * 6.5,
-        vz: Math.sin(ang) * spd,
-        life: 0,
-        maxLife: 0.45 + Math.random() * 0.45,
-        startScale: s,
-      });
+      var p = allocParticle();
+      var s = (scale || 1.25) * (0.78 + Math.random() * 0.55);
+      p.active = true;
+      p.kind = 'dust';
+      p.sprite.visible = true;
+      p.sprite.material.map = texPack.dust;
+      p.sprite.material.color.set(Math.random() > 0.45 ? '#e6cfa3' : '#cfb382');
+      p.sprite.material.blending = THREE.NormalBlending;
+      p.sprite.position.set(wx + (Math.random() - 0.5) * 1.1, wy + 0.15 + Math.random() * 0.25, wz + (Math.random() - 0.5) * 1.1);
+      p.sprite.scale.set(s, s, 1);
+      p.vx = (Math.random() - 0.5) * 1.3;
+      p.vy = 0.55 + Math.random() * 0.9;
+      p.vz = (Math.random() - 0.5) * 1.3;
+      p.grav = -0.3;
+      p.drag = 1.8;
+      p.life = 0;
+      p.maxLife = 0.65 + Math.random() * 0.45;
+      p.startScale = s * 0.72;
+      p.endScale = s * 2.15;
+      p.baseOpacity = 0.58;
+      p.sprite.material.opacity = p.baseOpacity;
     }
   }
 
-  function spawnArrowVolley(fromId, toId, count) {
-    if (state.arrows.length > 40) return;
-    var fx = continent.x[fromId], fy = continent.y[fromId] + 3.2, fz = continent.z[fromId];
-    var tx = continent.x[toId], ty = continent.y[toId] + 2.4, tz = continent.z[toId];
-    for (var i = 0; i < count; i++) {
-      var m = new THREE.Mesh(arrowGeo, arrowMat);
-      fxGroup.add(m);
-      state.arrows.push({
-        mesh: m,
-        sx: fx + (Math.random() - 0.5) * 1.4,
-        sy: fy + Math.random() * 0.8,
-        sz: fz + (Math.random() - 0.5) * 1.4,
-        ex: tx + (Math.random() - 0.5) * 1.4,
-        ey: ty + Math.random() * 0.8,
-        ez: tz + (Math.random() - 0.5) * 1.4,
-        arc: 4.5 + Math.random() * 3.0,
-        progress: -i * 0.14,
-        speed: 1.35 + Math.random() * 0.35,
-      });
+  function spawnImpactFlash(wx, wy, wz, colorHex, scale) {
+    var p = allocParticle();
+    var s = scale || 5.2;
+    p.active = true;
+    p.kind = 'flash';
+    p.sprite.visible = true;
+    p.sprite.material.map = texPack.sparkStar;
+    p.sprite.material.color.set(colorHex || '#fff4b8');
+    p.sprite.material.blending = THREE.AdditiveBlending;
+    p.sprite.position.set(wx, wy + 1.9, wz);
+    p.sprite.scale.set(s, s, 1);
+    p.vx = 0; p.vy = 0.6; p.vz = 0;
+    p.grav = 0; p.drag = 0;
+    p.life = 0; p.maxLife = 0.34;
+    p.startScale = s * 0.65;
+    p.endScale = s * 1.9;
+    p.baseOpacity = 0.95;
+    p.sprite.material.opacity = p.baseOpacity;
+  }
+
+  function spawnBurst(wx, wy, wz, colorHex, count, scale) {
+    var n = count || 12;
+    for (var i = 0; i < n; i++) {
+      var isSmoke = i % 3 === 0;
+      var isStar = !isSmoke && i % 2 === 0;
+      var p = allocParticle();
+      var s = (scale || 1.35) * (isStar ? (0.9 + Math.random() * 0.9) : (0.72 + Math.random() * 0.72));
+      p.active = true;
+      p.kind = isSmoke ? 'smoke' : 'spark';
+      p.sprite.visible = true;
+      p.sprite.material.map = isSmoke ? texPack.dust : (isStar ? texPack.sparkStar : texPack.spark);
+      p.sprite.material.color.set(isSmoke ? '#e5d9c3' : (colorHex || '#ffd659'));
+      p.sprite.material.blending = isSmoke ? THREE.NormalBlending : THREE.AdditiveBlending;
+      p.sprite.position.set(wx + (Math.random() - 0.5) * 0.7, wy + 1.4 + Math.random() * 0.6, wz + (Math.random() - 0.5) * 0.7);
+      p.sprite.scale.set(s, s, 1);
+      var ang = Math.random() * Math.PI * 2;
+      var spd = isSmoke ? (1.4 + Math.random() * 3.4) : (3.2 + Math.random() * 8.2);
+      p.vx = Math.cos(ang) * spd;
+      p.vy = isSmoke ? (1.8 + Math.random() * 3.2) : (4.2 + Math.random() * 7.8);
+      p.vz = Math.sin(ang) * spd;
+      p.grav = isSmoke ? 0.5 : 10.2;
+      p.drag = isSmoke ? 1.5 : 0.45;
+      p.life = 0;
+      p.maxLife = isSmoke ? (0.72 + Math.random() * 0.52) : (0.5 + Math.random() * 0.48);
+      p.startScale = isSmoke ? s * 0.7 : s;
+      p.endScale = isSmoke ? s * 2.15 : s * 0.25;
+      p.baseOpacity = isSmoke ? 0.55 : 1.0;
+      p.sprite.material.opacity = p.baseOpacity;
     }
   }
 
   function spawnShockwave(wx, wy, wz, colorHex, maxScale) {
-    if (state.shockwaves.length > 12) return;
-    var geo = new THREE.RingGeometry(0.8, 1.35, 28);
-    geo.rotateX(-Math.PI / 2);
-    var mat = new THREE.MeshBasicMaterial({
-      color: colorHex,
-      transparent: true,
-      opacity: 0.9,
-      side: THREE.DoubleSide,
-      blending: THREE.AdditiveBlending,
-      depthWrite: false,
-    });
-    var mesh = new THREE.Mesh(geo, mat);
-    mesh.position.set(wx, wy + 0.55, wz);
-    fxGroup.add(mesh);
-    state.shockwaves.push({ mesh: mesh, life: 0, maxLife: 0.65, maxScale: maxScale || 10 });
+    var sw = null;
+    for (var i = 0; i < MAX_SHOCKWAVES; i++) {
+      var idx = (shockwaveCursor + i) % MAX_SHOCKWAVES;
+      if (!shockwavePool[idx].active) {
+        shockwaveCursor = (idx + 1) % MAX_SHOCKWAVES;
+        sw = shockwavePool[idx];
+        break;
+      }
+    }
+    if (!sw) {
+      sw = shockwavePool[shockwaveCursor];
+      shockwaveCursor = (shockwaveCursor + 1) % MAX_SHOCKWAVES;
+    }
+    sw.active = true;
+    sw.mesh.visible = true;
+    sw.mesh.material.color.set(colorHex || '#ffe066');
+    sw.mesh.material.opacity = 0.92;
+    sw.mesh.position.set(wx, wy + 0.52, wz);
+    sw.startScale = 0.75;
+    sw.maxScale = (maxScale || 10) * 0.55;
+    sw.mesh.scale.setScalar(sw.startScale);
+    sw.life = 0;
+    sw.maxLife = 0.72;
   }
 
   /* ---- Travel Time Estimation (Scout ~1s vs Realistic Army March Time) ---- */
@@ -745,7 +1285,7 @@
     var pathObj = pathfinder.findPath(fromId, toId);
     var dist = pathObj ? pathObj.totalLen : Math.hypot(continent.x[toId] - continent.x[fromId], continent.z[toId] - continent.z[fromId]);
     var tot = getTotals();
-    var speedMult = (1 + tot.spd / 100) * (state.warcryTimer > 0 ? 1.35 : 1);
+    var speedMult = (1 + tot.spd / 100);
     if (isScout) {
       return Math.max(2.2, 1.4 + dist / (14.5 * speedMult));
     }
@@ -775,7 +1315,7 @@
     if (send < 1) return false;
     continent.troops[fromId] -= send;
 
-    var boosted = isPlayer && state.warcryTimer > 0;
+    var boosted = false;
     var pathObj = pathfinder.findPath(fromId, toId);
     var dist = pathObj ? pathObj.totalLen : Math.hypot(continent.x[toId] - continent.x[fromId], continent.z[toId] - continent.z[fromId]);
     var travelSec = estimateTravelSeconds(fromId, toId, isScout, send);
@@ -799,16 +1339,15 @@
     visual.badgeRenderer.draw(send, isScout ? '#0ea5e9' : FACTIONS[owner].color, boosted);
     if (visual.timerRenderer) visual.timerRenderer.draw(travelSec, isScout);
     var sp0 = pathfinder.samplePath(pathObj, 0);
-    visual.group.position.set(sp0.x, Math.max(1.2, continent.getHeight(sp0.x, sp0.z)) + 1.95, sp0.z);
+    visual.group.position.set(sp0.x, sp0.y + (sp0.onBridge ? 0.14 : 0.90), sp0.z);
     visual.group.rotation.y = Math.atan2(sp0.dx, sp0.dz);
     armyGroup.add(visual.group);
 
-    // Animated Hairline White Chevron Route Ribbon strictly following the obstacle-avoiding path!
+    // Sleek hairline solid route line strictly riding bridge deck centerlines & terrain!
     var ribbon = null;
     if (isPlayer) {
       ribbon = window.WorldBuilder.createRouteRibbon(
-        pathObj.pts,
-        texPack.chevron, isScout, continent.getHeight
+        pathObj.pts, isScout, continent.getHeight, pathObj.ys, pathObj.onBridge
       );
       ribbonGroup.add(ribbon.mesh);
     }
@@ -824,15 +1363,13 @@
       elapsed: 0,
       progress: 0,
       lastSecDraw: Math.ceil(travelSec),
+      dustTimer: 0,
       pathObj: pathObj,
       visual: visual,
       ribbon: ribbon,
       bobPhase: Math.random() * 6.28,
     });
 
-    if (continent.owner[toId] !== owner && !isScout && dist < 85) {
-      spawnArrowVolley(fromId, toId, 3);
-    }
     if (isPlayer && !silent) audio.march();
     return true;
   }
@@ -867,17 +1404,19 @@
 
     var tot = getTotals();
     var atkMult = owner === CG.OWNER_PLAYER ? (1 + tot.atk / 100) * (boosted ? 1.3 : 1) : 1.0;
-    var defMult = KS.castleDefenseMult(continent.level[toId]) * (defOwner === CG.OWNER_PLAYER ? (1 + tot.def / 100) : 1.0);
-    var power = atkCount * atkMult;
-    var defense = continent.troops[toId] * defMult;
+    var defGearBonus = defOwner === CG.OWNER_PLAYER ? tot.def : 0;
+    var combat = KS.resolveCastleCombat(atkCount, atkMult, continent.level[toId], continent.troops[toId], defGearBonus);
 
     if (nearCam) {
       audio.clash();
-      spawnBurst(tx, ty, tz, '#ffbb33', 10, 1.05);
+      spawnImpactFlash(tx, ty, tz, '#fff0ad', 5.2);
+      spawnBurst(tx, ty, tz, '#ffae2b', 16, 1.45);
+      spawnBurst(tx, ty, tz, '#ffffff', 6, 1.15);
+      spawnShockwave(tx, ty, tz, '#ffbe4a', 8.5);
     }
 
-    if (power > defense) {
-      var left = Math.max(1, Math.round((power - defense) / atkMult));
+    if (combat.captured) {
+      var left = combat.remainingTroops;
       var prev = defOwner;
       continent.owner[toId] = owner;
       continent.troops[toId] = left;
@@ -893,25 +1432,29 @@
         state.capturedCount++;
         state.battlesWon++;
         var reward = Math.round((continent.type[toId] === 3 ? 250 : continent.type[toId] === 2 ? 36 : 15) * (1 + tot.gold / 100));
-        var gemReward = KS.gemsForCapture(continent.type[toId], prev, continent.level[toId]);
+        var gemReward = KS.rollCaptureGems(continent.type[toId], prev, continent.level[toId]);
         state.gold += reward;
         state.totalGold += reward;
-        state.gems += gemReward;
+        if (gemReward > 0) state.gems += gemReward;
         audio.capturePlayer();
         if (nearCam) {
           spawnFloatingCoins(reward, tx, ty + 4.5, tz);
-          spawnFloatingGems(gemReward, tx, ty + 5.6, tz);
+          if (gemReward > 0) spawnFloatingGems(gemReward, tx, ty + 5.6, tz);
         }
         if (continent.type[toId] >= 2 || gemReward >= 2) {
-          showToast('تم فتح ' + continent.getName(toId) + ' (+' + KS.formatCompact(reward, true) + ' 🪙 • +' + gemReward + ' 💎)');
+          var gemPart = gemReward > 0 ? ' • +' + gemReward + ' 💎' : '';
+          showToast('تم فتح ' + continent.getName(toId) + ' (+' + KS.formatCompact(reward, true) + ' 🪙' + gemPart + ')');
         }
       } else if (prev === CG.OWNER_PLAYER && nearCam) {
         audio.captureEnemy();
       }
 
       if (nearCam) {
-        spawnBurst(tx, ty, tz, FACTIONS[owner].color, 18, 1.65);
-        spawnShockwave(tx, ty, tz, FACTIONS[owner].color, 11);
+        spawnImpactFlash(tx, ty, tz, '#ffe994', 6.8);
+        spawnBurst(tx, ty, tz, FACTIONS[owner].color, 22, 1.75);
+        spawnBurst(tx, ty, tz, '#ffe066', 10, 1.4);
+        spawnShockwave(tx, ty, tz, FACTIONS[owner].color, 12);
+        spawnShockwave(tx, ty, tz, '#ffe066', 8.5);
       }
 
       for (var d = 0; d < detailPool.length; d++) {
@@ -921,7 +1464,7 @@
         }
       }
     } else {
-      continent.troops[toId] = Math.max(0.5, (defense - power) / defMult);
+      continent.troops[toId] = combat.remainingTroops;
       if (defOwner === CG.OWNER_PLAYER) state.battlesWon++;
     }
   }
@@ -932,7 +1475,7 @@
     var col = Math.max(0, Math.min(continent.gridCols - 1, Math.floor((cam.tx + continent.halfW) / continent.cellW)));
     var row = Math.max(0, Math.min(continent.gridRows - 1, Math.floor((cam.tz + continent.halfD) / continent.cellD)));
 
-    if (cam.dist > 540) {
+    if (worldModeActive || cam.dist > 560) {
       if (hiddenFarIds.length) {
         farCastles.setFarInstancesVisible(hiddenFarIds, []);
         hiddenFarIds = [];
@@ -1030,7 +1573,7 @@
         }
         bp.castleId = bid;
         bp.sprite.visible = true;
-        var lift = t === 3 ? 10.8 : t === 2 ? 7.4 : t === 1 ? 5.8 : 4.5;
+        var lift = KS.BASE_BADGE_LIFT * KS.castleGrowthMult(continent.level[bid]);
         bp.sprite.position.set(continent.x[bid], continent.y[bid] + lift, continent.z[bid]);
         var bs = Math.max(3.4, Math.min(5.2, cam.dist * 0.072));
         bp.sprite.scale.set(bs, bs * 0.43, 1);
@@ -1043,9 +1586,7 @@
     if (state.selectedId >= 0) {
       selectHalo.visible = true;
       selectHalo.position.set(continent.x[state.selectedId], continent.y[state.selectedId] + 0.38, continent.z[state.selectedId]);
-      var sc = continent.type[state.selectedId] === 3 ? 1.65 : continent.type[state.selectedId] === 2 ? 1.15 : 0.9;
-      var lvGrowth = 1.0 + Math.min(0.45, Math.log2(Math.max(1, continent.level[state.selectedId])) * 0.065);
-      selectHalo.scale.setScalar(sc * lvGrowth);
+      selectHalo.scale.setScalar(0.76 * KS.castleGrowthMult(continent.level[state.selectedId]));
     } else {
       selectHalo.visible = false;
     }
@@ -1053,8 +1594,7 @@
     if (state.targetId >= 0 && continent.owner[state.targetId] !== CG.OWNER_PLAYER) {
       targetHexOutline.visible = true;
       targetHexOutline.position.set(continent.x[state.targetId], continent.y[state.targetId] + 0.44, continent.z[state.targetId]);
-      var tsc = continent.type[state.targetId] === 3 ? 1.55 : continent.type[state.targetId] === 2 ? 1.15 : 0.92;
-      targetHexOutline.scale.setScalar(tsc);
+      targetHexOutline.scale.setScalar(0.78 * KS.castleGrowthMult(continent.level[state.targetId]));
     } else {
       targetHexOutline.visible = false;
     }
@@ -1116,6 +1656,7 @@
         if (aiCost > 0 && state.aiGold[ow] >= aiCost && continent.type[i2] >= 2) {
           state.aiGold[ow] -= aiCost;
           continent.level[i2]++;
+          farCastles.updateInstanceScale(i2);
           state.aiUpgradeCooldowns[ow] = 10 + Math.random() * 8;
         }
       }
@@ -1125,10 +1666,13 @@
       for (var k = 0; k < nbrs.length; k++) {
         var nid = nbrs[k];
         if (continent.owner[nid] === ow) continue;
-        var score = continent.troops[i2] - continent.troops[nid] * 1.2 + (continent.owner[nid] === CG.OWNER_NEUTRAL ? 14 : 0);
+        var sendEst = continent.troops[i2] * 0.55;
+        var nidDef = KS.totalCastleDefense(continent.level[nid], continent.troops[nid], 0);
+        if (sendEst < nidDef * 1.05) continue;
+        var score = sendEst - nidDef + (continent.owner[nid] === CG.OWNER_NEUTRAL ? 12 : 0);
         if (score > bestScore) { bestScore = score; bestT = nid; }
       }
-      if (bestT !== -1 && bestScore > 4) {
+      if (bestT !== -1 && bestScore > 2) {
         var isAiScout = continent.owner[bestT] === CG.OWNER_PLAYER && Math.random() < 0.25;
         spawnArmy(i2, bestT, isAiScout ? 1 : continent.troops[i2] * 0.55, true, isAiScout);
         state.aiCooldowns[ow] = diff.aiInterval * (1.6 + Math.random() * 1.1);
@@ -1140,7 +1684,6 @@
       ar.elapsed += dt;
       ar.progress = ar.elapsed / Math.max(0.2, ar.duration);
       ar.bobPhase += dt * 11;
-      if (ar.ribbon) ar.ribbon.tex.offset.y -= dt * 1.6;
       if (ar.progress >= 1.0) {
         armyGroup.remove(ar.visual.group);
         ar.visual.dispose();
@@ -1149,13 +1692,21 @@
         resolveArrival(ar.owner, ar.toId, ar.count, ar.boosted, ar.isScout);
       } else {
         var sp = pathfinder.samplePath(ar.pathObj, ar.progress);
-        var py = Math.max(1.2, continent.getHeight(sp.x, sp.z)) + 1.95;
+        var py = sp.y + (sp.onBridge ? 0.14 : 0.90);
         ar.visual.group.position.set(sp.x, py, sp.z);
         ar.visual.group.rotation.y = Math.atan2(sp.dx, sp.dz);
         var mScale = (ar.owner === CG.OWNER_PLAYER && cam.dist > 240) ? Math.min(20.0, 1 + (cam.dist - 240) * 0.0092) : 1.0;
         ar.visual.group.scale.setScalar(mScale);
         for (var s = 0; s < ar.visual.soldiers.length; s++) {
           ar.visual.soldiers[s].position.y = Math.abs(Math.sin(ar.bobPhase + s * 1.3)) * 0.25;
+        }
+        // Soft warm movement dust puffs trailing behind marching armies near the camera (NO arrows!)
+        ar.dustTimer = (ar.dustTimer || 0) + dt;
+        if (ar.dustTimer >= (ar.isScout ? 0.24 : 0.14)) {
+          ar.dustTimer = 0;
+          if (Math.hypot(sp.x - cam.tx, sp.z - cam.tz) < 280) {
+            spawnDustPuff(sp.x - sp.dx * 0.8, Math.max(sp.y - 0.15, py - 0.85), sp.z - sp.dz * 0.8, ar.isScout ? 1 : 2, ar.isScout ? 0.88 : 1.35);
+          }
         }
         if (ar.visual.timerRenderer) {
           var rem = Math.max(0, ar.duration - ar.elapsed);
@@ -1278,11 +1829,11 @@
     return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
   }
 
-  function updateHexLoadoutBtn() {
+  function updateAvatarLoadoutDot() {
+    if (!avatarLoadoutDot) return;
     var meta = KS.LOADOUT_META.find(function (m) { return m.id === state.meta.activeLoadout; }) || KS.LOADOUT_META[0];
-    hexLoadoutIco.textContent = meta.icon;
-    hexLoadoutLbl.textContent = meta.label;
-    hexLoadoutBtn.style.background = 'linear-gradient(180deg, ' + meta.color + ' 0%, #0d1c30 100%)';
+    avatarLoadoutDot.textContent = meta.icon;
+    avatarLoadoutDot.style.background = 'linear-gradient(180deg, ' + meta.color + ' 0%, #0d1c30 100%)';
   }
 
   function updateHUD() {
@@ -1290,7 +1841,7 @@
     goldEl.textContent = KS.formatCompact(Math.floor(state.gold), true);
     if (gemsEl) gemsEl.textContent = KS.formatCompact(Math.floor(state.gems), true);
     troopsEl.textContent = KS.formatCompact(Math.floor(state.troopsByOwner[CG.OWNER_PLAYER]), true);
-    castlesEl.textContent = pc.toLocaleString('en-US') + '/10,000';
+    if (castlesEl) castlesEl.textContent = pc.toLocaleString('en-US') + '/10,000';
     timerEl.textContent = formatTime(state.elapsed);
 
     for (var fi = 1; fi <= 6; fi++) {
@@ -1298,19 +1849,6 @@
       if (seg) seg.style.width = ((state.countsByOwner[fi] / TOTAL) * 100).toFixed(2) + '%';
     }
 
-    if (state.warcryTimer > 0) {
-      warcryLabel.textContent = 'فعّال ' + Math.ceil(state.warcryTimer) + 'ث';
-      btnWarcry.classList.add('active-glow');
-      btnWarcry.disabled = true;
-    } else if (state.warcryCooldown > 0) {
-      warcryLabel.textContent = Math.ceil(state.warcryCooldown) + 'ث';
-      btnWarcry.classList.remove('active-glow');
-      btnWarcry.disabled = true;
-    } else {
-      warcryLabel.textContent = 'نداء النصر';
-      btnWarcry.classList.remove('active-glow');
-      btnWarcry.disabled = false;
-    }
     updateTaxButton();
 
     if (state.selectedId >= 0 && cam.dist <= 540) {
@@ -1320,12 +1858,12 @@
       var tLabel = continent.type[sid] === 3 ? 'عاصمة ملكية' : continent.type[sid] === 2 ? 'حصن منيع' : continent.type[sid] === 1 ? 'مدينة' : 'برج حراسة';
       var gRate = KS.castleGoldRate(lv);
       var tRate = KS.castleTroopRate(lv);
-      var dPct = KS.castleDefenseBonusPct(lv);
+      var wDef = KS.baseWallDefense(lv);
       var ratesEl = document.getElementById('city-rates');
       cityCard.classList.remove('hidden');
       cityNameEl.textContent = continent.getName(sid);
       cityTypeEl.textContent = tLabel + ' • م ' + lv + ' من ' + KS.MAX_CASTLE_LEVEL + ' • ' + FACTIONS[ow].name;
-      if (ratesEl) ratesEl.innerHTML = '🪙 <bdi dir="ltr">' + KS.formatRate(gRate) + '</bdi>/ث • ⚔️ <bdi dir="ltr">+' + KS.formatRate(tRate) + '</bdi>/د • 🛡️ <bdi dir="ltr">+' + KS.formatCompact(dPct, true) + '%</bdi>';
+      if (ratesEl) ratesEl.innerHTML = '🪙 <bdi dir="ltr">' + KS.formatRate(gRate) + '</bdi>/ث • ⚔️ <bdi dir="ltr">+' + KS.formatRate(tRate) + '</bdi>/د • 🛡️ <bdi dir="ltr">' + KS.formatCompact(wDef, true) + '</bdi>';
       if (ow === CG.OWNER_PLAYER) {
         btnCityUpgrade.style.display = 'inline-block';
         if (lv < KS.MAX_CASTLE_LEVEL) {
@@ -1351,9 +1889,10 @@
     preattackOverlay.classList.add('hidden');
     equipmentOverlay.classList.add('hidden');
     if (heroViewer) heroViewer.stop();
-    kingdomOverlay.classList.add('hidden');
     castleInfoOverlay.classList.add('hidden');
     citiesOverlay.classList.add('hidden');
+    guildsOverlay.classList.add('hidden');
+    rankingOverlay.classList.add('hidden');
   }
 
   /* ---- Pre-Attack / Scout Preview Modal ---- */
@@ -1383,7 +1922,8 @@
     document.getElementById('pa-src-name').textContent = continent.getName(srcId);
     document.getElementById('pa-src-troops').textContent = KS.formatCompact(Math.floor(continent.troops[srcId]), true);
     document.getElementById('pa-tgt-name').textContent = continent.getName(tgtId);
-    document.getElementById('pa-tgt-faction').textContent = FACTIONS[continent.owner[tgtId]].name;
+    var tgtFactionEl = document.getElementById('pa-tgt-faction');
+    if (tgtFactionEl) tgtFactionEl.textContent = FACTIONS[continent.owner[tgtId]].name;
     var isEnemy = continent.owner[tgtId] !== CG.OWNER_PLAYER;
     var isKnown = !isEnemy || continent.scouted[tgtId] === 1;
     document.getElementById('pa-tgt-troops').textContent = isKnown ? KS.formatCompact(Math.floor(continent.troops[tgtId]), true) : '?';
@@ -1406,17 +1946,12 @@
     var tSec = estimateTravelSeconds(srcId, tgtId, isScout, val);
     document.getElementById('pa-travel-time').textContent = '⏱️ ' + formatDuration(tSec);
 
-    document.getElementById('pa-bonus-atk').textContent = 'هجوم +' + tot.atk + '%';
-    document.getElementById('pa-bonus-spd').textContent = 'سرعة +' + tot.spd + '%';
-    var defPct = KS.castleDefenseBonusPct(continent.level[tgtId]);
-    document.getElementById('pa-bonus-def').textContent = 'دفاع الخصم +' + KS.formatCompact(defPct, true) + '%';
-
     var btn = document.getElementById('pa-confirm-btn');
     if (isScout) {
       btn.textContent = '🔭 إرسال كشافة (1 جندي • ~' + formatDuration(tSec) + ')';
       btn.classList.add('scout-mode');
     } else {
-      btn.textContent = isEnemy ? '⚔️ إطلاق الهجوم (' + KS.formatCompact(val, true) + ' • ~' + formatDuration(tSec) + ')' : '🛡️ إرسال تعزيز (' + KS.formatCompact(val, true) + ')';
+      btn.textContent = isEnemy ? '⚔️ هجوم (' + KS.formatCompact(val, true) + ' • ~' + formatDuration(tSec) + ')' : '🛡️ إرسال تعزيز (' + KS.formatCompact(val, true) + ')';
       btn.classList.remove('scout-mode');
     }
 
@@ -1424,13 +1959,14 @@
     var warnEl = document.getElementById('pa-warning');
     var warnText = document.getElementById('pa-warning-text');
     if (isEnemy && !isScout) {
-      var atkPower = val * (1 + tot.atk / 100) * (state.warcryTimer > 0 ? 1.3 : 1);
-      var defPower = continent.troops[tgtId] * KS.castleDefenseMult(continent.level[tgtId]);
-      if (continent.scouted[tgtId] === 1 && defPower >= atkPower) {
-        warnText.textContent = '⚠️ تحذير: دفاع العدو (' + KS.formatCompact(defPower, true) + ') أقوى من قوتك (' + KS.formatCompact(atkPower, true) + ')!';
+      var atkPower = val * (1 + tot.atk / 100);
+      var defPower = KS.totalCastleDefense(continent.level[tgtId], continent.troops[tgtId], 0);
+      var wallOnly = KS.baseWallDefense(continent.level[tgtId]);
+      if (continent.scouted[tgtId] === 1 && atkPower < defPower) {
+        warnText.textContent = 'دفاع القلعة (' + KS.formatCompact(defPower, true) + ' — منها ' + KS.formatCompact(wallOnly, true) + ' سور) أقوى من قوتك (' + KS.formatCompact(atkPower, true) + ')!';
         warnEl.classList.remove('hidden');
-      } else if (continent.scouted[tgtId] === 0 && val < 12) {
-        warnText.textContent = '⚠️ الهدف غير مستكشف! اختر (1) لإرسال كشافة سريع أو زد الجيش.';
+      } else if (continent.scouted[tgtId] === 0 && atkPower < wallOnly) {
+        warnText.textContent = 'أقل من دفاع السور (' + KS.formatCompact(wallOnly, true) + ')! زد الجيش أو تجسس أولاً.';
         warnEl.classList.remove('hidden');
       } else {
         warnEl.classList.add('hidden');
@@ -1438,6 +1974,16 @@
     } else {
       warnEl.classList.add('hidden');
     }
+
+    // Sync active quick-percentage pill inside pre-attack panel
+    var maxSend = Math.max(1, Math.floor(continent.troops[srcId] - 1));
+    document.querySelectorAll('.pa-qbtn').forEach(function (b) {
+      if (b.dataset.pct) {
+        var targetPct = parseFloat(b.dataset.pct);
+        var targetVal = Math.max(1, Math.round(maxSend * targetPct));
+        b.classList.toggle('active', val !== 1 && Math.abs(val - targetVal) <= Math.max(1, Math.round(maxSend * 0.015)));
+      }
+    });
   }
 
   /* ---- Equipment & 4 Loadouts Screen ---- */
@@ -1464,7 +2010,7 @@
       b.addEventListener('click', function () {
         state.meta.activeLoadout = b.dataset.lo;
         audio.select();
-        updateHexLoadoutBtn();
+        updateAvatarLoadoutDot();
         renderEquipmentModal();
       });
     });
@@ -1481,18 +2027,53 @@
     var eqGems = document.getElementById('eq-gems-val');
     if (eqGold) eqGold.textContent = KS.formatCompact(Math.floor(state.gold), true);
     if (eqGems) eqGems.textContent = KS.formatCompact(Math.floor(state.gems), true);
+    syncGfxQualityButtons();
 
     var activePresetFor3D = state.meta.loadouts[state.meta.activeLoadout];
     if (heroViewer) heroViewer.applyLoadout(activePresetFor3D, KS.gearById);
 
-    var SLOT_SVG = {
-      helmet:    '<svg viewBox="0 0 24 24" fill="none" stroke="#ffe185" stroke-width="1.8" stroke-linejoin="round"><path d="M5 13a7 7 0 0 1 14 0v5h-4v-3H9v3H5v-5Z" fill="rgba(245,184,46,0.22)"/><path d="M12 3v4M9 13h6"/></svg>',
-      armor:     '<svg viewBox="0 0 24 24" fill="none" stroke="#ffe185" stroke-width="1.8" stroke-linejoin="round"><path d="M8 4 4 7l2 4 2-1v10h8V10l2 1 2-4-4-3-4 2-4-2Z" fill="rgba(245,184,46,0.22)"/><path d="M12 6v14"/></svg>',
-      weapon:    '<svg viewBox="0 0 24 24" fill="none" stroke="#ffe185" stroke-width="1.8" stroke-linecap="round"><path d="M19 4 8 15"/><path d="M14 4h5v5"/><path d="M6 13l5 5"/><path d="M5 19l3-3"/></svg>',
-      shield:    '<svg viewBox="0 0 24 24" fill="none" stroke="#ffe185" stroke-width="1.8" stroke-linejoin="round"><path d="M12 3 5 6v5c0 5 3.2 8.4 7 10 3.8-1.6 7-5 7-10V6l-7-3Z" fill="rgba(245,184,46,0.22)"/><path d="M12 7v10M8.5 11h7"/></svg>',
-      boots:     '<svg viewBox="0 0 24 24" fill="none" stroke="#ffe185" stroke-width="1.8" stroke-linejoin="round"><path d="M8 4h6v9l5 3v3H6v-5l2-3V4Z" fill="rgba(245,184,46,0.22)"/></svg>',
-      accessory: '<svg viewBox="0 0 24 24" fill="none" stroke="#ffe185" stroke-width="1.8"><circle cx="12" cy="14" r="5" fill="rgba(124,198,255,0.24)"/><path d="M9 6l3-3 3 3-3 3-3-3Z" fill="#7cc6ff" stroke="#ffe185"/></svg>',
-    };
+    function gearSvg(slot, mainCol, accentCol) {
+      var c = mainCol || '#ffd447';
+      var a = accentCol || '#52c8ff';
+      if (slot === 'helmet') {
+        return '<svg viewBox="0 0 28 28" xmlns="http://www.w3.org/2000/svg">' +
+          '<path d="M14 2c2.8 0 4.5 2.1 4.2 4.8-1.4-.4-2.8-.6-4.2-.6s-2.8.2-4.2.6C9.5 4.1 11.2 2 14 2Z" fill="' + a + '" stroke="#161e36" stroke-width="2" stroke-linejoin="round"/>' +
+          '<path d="M5 16a9 9 0 0 1 18 0v6h-5.5v-4.2h-7V22H5v-6Z" fill="' + c + '" stroke="#161e36" stroke-width="2.1" stroke-linejoin="round"/>' +
+          '<path d="M9 12.2a5.5 5.5 0 0 1 5-3.4" fill="none" stroke="#ffffff" stroke-width="2" stroke-linecap="round" opacity="0.72"/>' +
+          '<rect x="9.5" y="14.5" width="9" height="3" rx="1.2" fill="#161e36"/></svg>';
+      }
+      if (slot === 'armor') {
+        return '<svg viewBox="0 0 28 28" xmlns="http://www.w3.org/2000/svg">' +
+          '<path d="M8.5 4.5 3.5 8.5l2.8 5.2 2.7-1.4V24h10V12.3l2.7 1.4 2.8-5.2-5-4-5.5 3-5.5-3Z" fill="' + c + '" stroke="#161e36" stroke-width="2.1" stroke-linejoin="round"/>' +
+          '<path d="M14 7.8 18 11l-4 7.2L10 11l4-3.2Z" fill="' + a + '" stroke="#161e36" stroke-width="1.6" stroke-linejoin="round"/>' +
+          '<path d="M10.5 21h7" stroke="#161e36" stroke-width="2" stroke-linecap="round"/></svg>';
+      }
+      if (slot === 'weapon') {
+        return '<svg viewBox="0 0 28 28" xmlns="http://www.w3.org/2000/svg">' +
+          '<path d="M23.5 4.5 18.2 5 9.2 14l4.8 4.8L23 9.8l.5-5.3Z" fill="' + a + '" stroke="#161e36" stroke-width="2" stroke-linejoin="round"/>' +
+          '<path d="M21 7 12.2 15.8" stroke="#ffffff" stroke-width="2" stroke-linecap="round" opacity="0.75"/>' +
+          '<path d="M6.8 13.8 14.2 21.2" stroke="' + c + '" stroke-width="3.6" stroke-linecap="round"/>' +
+          '<path d="M6.8 13.8 14.2 21.2" stroke="#161e36" stroke-width="1.4" stroke-linecap="round"/>' +
+          '<path d="M5 23l4.2-4.2" stroke="' + c + '" stroke-width="3.4" stroke-linecap="round"/></svg>';
+      }
+      if (slot === 'shield') {
+        return '<svg viewBox="0 0 28 28" xmlns="http://www.w3.org/2000/svg">' +
+          '<path d="M14 3.2 5 6.8v6.8c0 5.6 3.8 9.7 9 11.4 5.2-1.7 9-5.8 9-11.4V6.8L14 3.2Z" fill="' + c + '" stroke="#161e36" stroke-width="2.1" stroke-linejoin="round"/>' +
+          '<path d="M14 6.2 7.8 8.7v4.7c0 4 2.6 6.9 6.2 8.2 3.6-1.3 6.2-4.2 6.2-8.2V8.7L14 6.2Z" fill="' + a + '" stroke="#161e36" stroke-width="1.6" stroke-linejoin="round"/>' +
+          '<circle cx="14" cy="13.5" r="2.8" fill="#ffe98a" stroke="#161e36" stroke-width="1.6"/></svg>';
+      }
+      if (slot === 'boots') {
+        return '<svg viewBox="0 0 28 28" xmlns="http://www.w3.org/2000/svg">' +
+          '<path d="M7.5 4h8v10.2l6.5 3.6V23H6v-6.2l1.5-2.6V4Z" fill="' + c + '" stroke="#161e36" stroke-width="2.1" stroke-linejoin="round"/>' +
+          '<path d="M7.5 8h8" stroke="' + a + '" stroke-width="3.2" stroke-linecap="round"/>' +
+          '<rect x="6" y="20" width="16" height="3" rx="1.2" fill="' + a + '" stroke="#161e36" stroke-width="1.5"/></svg>';
+      }
+      return '<svg viewBox="0 0 28 28" xmlns="http://www.w3.org/2000/svg">' +
+        '<circle cx="14" cy="17.2" r="6.8" fill="none" stroke="' + c + '" stroke-width="4.2"/>' +
+        '<circle cx="14" cy="17.2" r="6.8" fill="none" stroke="#161e36" stroke-width="1.8"/>' +
+        '<path d="M14 3.5 19.2 8.8 14 13.5 8.8 8.8 14 3.5Z" fill="' + a + '" stroke="#161e36" stroke-width="2" stroke-linejoin="round"/>' +
+        '<circle cx="12.5" cy="7.5" r="1.4" fill="#ffffff"/></svg>';
+    }
 
     var preset = state.meta.loadouts[state.meta.activeLoadout];
     var rightSlots = KS.SLOTS.slice(0, 3);
@@ -1503,8 +2084,9 @@
       var rar = KS.RARITY[g.rarity];
       var lv = state.meta.ownedGear[gid] || 1;
       var active = state.activeGearSlot === sl.key ? 'active' : '';
-      return '<button class="gear-slot-box ' + active + '" data-slot="' + sl.key + '" style="border-color:' + rar.color + ';background:' + rar.bg + '">' +
-        '<span class="gs-ico">' + (SLOT_SVG[sl.key] || sl.icon) + '</span>' +
+      var accentCol = g.rarity === 'legendary' ? '#ff9d2e' : g.rarity === 'epic' ? '#d094ff' : g.rarity === 'rare' ? '#5ed3ff' : '#7ef2a6';
+      return '<button class="gear-slot-box rarity-' + g.rarity + ' ' + active + '" data-slot="' + sl.key + '" style="border-color:' + rar.color + ';background:' + rar.bg + '">' +
+        '<span class="gs-ico">' + gearSvg(sl.key, rar.color, accentCol) + '</span>' +
         '<span class="gs-name">' + g.name + '</span>' +
         '<span class="gs-lv">م' + lv + '</span></button>';
     }
@@ -1519,7 +2101,7 @@
     });
 
     var slObj = KS.SLOTS.find(function (s) { return s.key === state.activeGearSlot; });
-    document.getElementById('gear-drawer-title').textContent = 'قطع خانة ' + slObj.label + ' (تُفتح وتُطوَّر بجواهر القلاع 💎 + ذهب)';
+    document.getElementById('gear-drawer-title').textContent = 'قطع خانة ' + slObj.label + ' (جواهر التطوير 💎: فرصة 40% عند احتلال قلعة)';
     var items = KS.GEAR_CATALOG.filter(function (g) { return g.slot === state.activeGearSlot; });
     var listEl = document.getElementById('gear-list');
     listEl.innerHTML = items.map(function (g) {
@@ -1539,8 +2121,12 @@
       if (g.def) stats.push('دفاع +' + g.def);
       if (g.gen) stats.push('إنتاج +' + g.gen);
       if (g.spd) stats.push('سرعة +' + g.spd);
+      var itemAccent = g.rarity === 'legendary' ? '#fff08a' : g.rarity === 'epic' ? '#e3b8ff' : g.rarity === 'rare' ? '#9be8ff' : '#a8f8c4';
       return '<div class="gear-item-row" style="border-color:' + rar.color + '">' +
-        '<div class="gi-meta"><strong>' + g.name + ' <small style="color:' + rar.color + '">(' + rar.label + ')</small></strong><span>' + stats.join(' • ') + (ownedLv ? ' • م' + ownedLv : '') + '</span></div>' +
+        '<div class="gi-lead">' +
+          '<span class="gi-ico" style="background:' + rar.bg + ';border-color:' + rar.color + '">' + gearSvg(g.slot, rar.color, itemAccent) + '</span>' +
+          '<div class="gi-meta"><strong>' + g.name + ' <small style="color:' + rar.color + '">(' + rar.label + ')</small></strong><span>' + stats.join(' • ') + (ownedLv ? ' • م' + ownedLv : '') + '</span></div>' +
+        '</div>' +
         btnHtml + '</div>';
     }).join('');
     listEl.querySelectorAll('button').forEach(function (btn) {
@@ -1549,7 +2135,7 @@
         var g = KS.gearById(gid);
         var act = btn.dataset.act;
         if (act === 'buy') {
-          if (state.gems < g.gemCost) { audio.error(); showToast('تحتاج ' + g.gemCost + ' جوهرة تطوير (احتل القلاع لكسبها!)'); return; }
+          if (state.gems < g.gemCost) { audio.error(); showToast('تحتاج ' + g.gemCost + ' جوهرة تطوير (فرصة 40% عند احتلال القلاع)'); return; }
           if (state.gold < g.cost) { audio.error(); showToast('الذهب غير كافٍ (' + KS.formatCompact(g.cost, true) + ')'); return; }
           state.gems -= g.gemCost;
           state.gold -= g.cost;
@@ -1564,7 +2150,7 @@
           var lv = state.meta.ownedGear[gid] || 1;
           var uc = KS.gearUpgradeCost(g, lv);
           if (uc.maxed) return;
-          if (state.gems < uc.gems) { audio.error(); showToast('تحتاج ' + uc.gems + ' جوهرة تطوير (احتل القلاع لكسبها!)'); return; }
+          if (state.gems < uc.gems) { audio.error(); showToast('تحتاج ' + uc.gems + ' جوهرة تطوير (فرصة 40% عند احتلال القلاع)'); return; }
           if (state.gold < uc.gold) { audio.error(); showToast('الذهب غير كافٍ (' + KS.formatCompact(uc.gold, true) + ')'); return; }
           state.gems -= uc.gems;
           state.gold -= uc.gold;
@@ -1574,50 +2160,6 @@
         }
         updateHUD();
         renderEquipmentModal();
-      });
-    });
-  }
-
-  /* ---- Kingdom Hub (Skill Tree, Advisors, Temple Boosts) ---- */
-  /* ---- Kingdom Hub (Skill Tree Only) ---- */
-  function openKingdomModal() {
-    closeAllModals();
-    state.radialId = -1;
-    renderKingdomModal();
-    kingdomOverlay.classList.remove('hidden');
-  }
-
-  function renderKingdomModal() {
-    var container = document.getElementById('kingdom-content');
-    var branches = [
-      { k: 'atk', title: '⚔️ الهجوم' },
-      { k: 'def', title: '🛡️ الدفاع' },
-      { k: 'gen', title: '🏰 الإنتاج' },
-      { k: 'spd', title: '⚡ السرعة' },
-    ];
-    container.innerHTML = '<div class="skill-grid">' + branches.map(function (br) {
-      var nodes = KS.SKILL_NODES.filter(function (n) { return n.branch === br.k; });
-      return '<div class="skill-branch"><div class="skill-branch-title">' + br.title + '</div>' + nodes.map(function (n, idx) {
-        var unlocked = !!state.meta.skills[n.id];
-        var reqMet = !n.req || !!state.meta.skills[n.req];
-        var conn = idx > 0 ? '<div class="skill-connector ' + (reqMet ? 'active' : '') + '"></div>' : '';
-        return conn + '<button class="skill-node ' + (unlocked ? 'unlocked' : reqMet ? '' : 'locked') + '" data-skill="' + n.id + '">' +
-          '<strong>' + n.name + '</strong><span>' + n.desc + (unlocked ? ' ✓' : ' • ' + n.cost + ' 🪙') + '</span></button>';
-      }).join('') + '</div>';
-    }).join('') + '</div>';
-    container.querySelectorAll('.skill-node').forEach(function (b) {
-      b.addEventListener('click', function () {
-        var id = b.dataset.skill;
-        var n = KS.SKILL_NODES.find(function (x) { return x.id === id; });
-        if (state.meta.skills[id]) return;
-        if (n.req && !state.meta.skills[n.req]) { audio.error(); showToast('افتح المهارة السابقة أولاً'); return; }
-        if (state.gold < n.cost) { audio.error(); showToast('الذهب غير كافٍ'); return; }
-        state.gold -= n.cost;
-        state.meta.skills[id] = true;
-        audio.upgrade();
-        showToast('تم تفعيل ' + n.name + ' (' + n.desc + ')');
-        updateHUD();
-        renderKingdomModal();
       });
     });
   }
@@ -1635,7 +2177,8 @@
     var gRate = KS.castleGoldRate(lv);
     var tRate = KS.castleTroopRate(lv);
     document.getElementById('ci-title').textContent = continent.getName(cid);
-    document.getElementById('ci-owner').textContent = FACTIONS[o].name;
+    var pTag = isPlayer ? KS.getPlayerGuildTag(guildState) : '';
+    document.getElementById('ci-owner').textContent = pTag ? (FACTIONS[o].name + ' [' + pTag + ']') : FACTIONS[o].name;
     document.getElementById('ci-level').textContent = 'م ' + lv + ' من ' + KS.MAX_CASTLE_LEVEL;
     document.getElementById('ci-troops').textContent = isKnown ? KS.formatCompact(Math.floor(continent.troops[cid]), true) : '?';
     document.getElementById('ci-coords').textContent = Math.round(continent.x[cid] + continent.halfW) + ' ; ' + Math.round(continent.z[cid] + continent.halfD);
@@ -1644,7 +2187,7 @@
     var dfEl = document.getElementById('ci-defense');
     if (grEl) grEl.innerHTML = '<bdi dir="ltr">' + KS.formatRate(gRate) + '</bdi> / ث';
     if (trEl) trEl.innerHTML = '<bdi dir="ltr">+' + KS.formatRate(tRate) + '</bdi> / د';
-    if (dfEl) dfEl.innerHTML = '<bdi dir="ltr">+' + KS.formatCompact(KS.castleDefenseBonusPct(lv), true) + '%</bdi>';
+    if (dfEl) dfEl.innerHTML = '<bdi dir="ltr">' + KS.formatCompact(KS.baseWallDefense(lv), true) + '</bdi>';
 
     var tg = document.getElementById('theme-grid');
     tg.innerHTML = KS.CASTLE_THEMES.map(function (th) {
@@ -1752,11 +2295,11 @@
         var list = continent.buckets[nr * continent.gridCols + nc];
         for (var i = 0; i < list.length; i++) {
           var id = list[i];
-          var type = continent.type[id];
-          var footR = type === 3 ? 4.4 : type === 2 ? 3.5 : type === 1 ? 2.9 : 2.5;
-          var sc = projectToScreen(continent.x[id], continent.y[id] + 1.4, continent.z[id]);
+          var gMult = KS.castleGrowthMult(continent.level[id]);
+          var footR = KS.BASE_CASTLE_FOOT_R * gMult;
+          var sc = projectToScreen(continent.x[id], continent.y[id] + 1.4 * gMult, continent.z[id]);
           if (!sc.visible) continue;
-          var scEdge = projectToScreen(continent.x[id] + footR, continent.y[id] + 1.4, continent.z[id]);
+          var scEdge = projectToScreen(continent.x[id] + footR, continent.y[id] + 1.4 * gMult, continent.z[id]);
           var pxFoot = Math.hypot(scEdge.x - sc.x, scEdge.y - sc.y);
           // Strict castle-sized tap hitbox — zero nearest-castle snapping onto empty ground!
           var hitPx = isFar ? Math.max(9.0, Math.min(13.5, pxFoot * 1.15)) : Math.max(pxFoot * 1.18, 12.0);
@@ -1801,7 +2344,11 @@
     if (pKeys.length === 2) {
       var p1 = activePointers[pKeys[0]], p2 = activePointers[pKeys[1]];
       var pd = Math.hypot(p2.x - p1.x, p2.y - p1.y);
-      if (lastPinchDist > 5) { cam.goalDist *= lastPinchDist / Math.max(5, pd); clampCamTarget(); }
+      if (lastPinchDist > 8 && pd > 8) {
+        var pinchRatio = Math.max(0.76, Math.min(1.32, lastPinchDist / pd));
+        cam.goalDist *= pinchRatio;
+        clampCamTarget();
+      }
       lastPinchDist = pd;
       return;
     }
@@ -1818,6 +2365,16 @@
 
   function onPointerEnd(e) {
     delete activePointers[e.pointerId];
+    var remKeys = Object.keys(activePointers);
+    if (remKeys.length < 2) lastPinchDist = 0;
+    if (remKeys.length === 1) {
+      // Re-anchor remaining finger so releasing a pinch never snaps/jumps the camera
+      var rp = activePointers[remKeys[0]];
+      lastPX = rp.x;
+      lastPY = rp.y;
+      draggingCam = true;
+      return;
+    }
     if (state.mode !== 'playing') return;
     var moved = Math.hypot(e.clientX - downPX, e.clientY - downPY);
     if (moved < 12) {
@@ -1849,8 +2406,10 @@
     clampCamTarget();
   }, { passive: false });
 
-  /* ---- Minimap Jump ---- */
+  /* ---- Minimap Tap (Toggle 3 Jump Buttons) vs Drag (Pan Camera) ---- */
   var draggingMini = false;
+  var miniMoved = false;
+  var miniDownX = 0, miniDownY = 0;
   function jumpFromMinimap(clientX, clientY) {
     var rect = minimapCanvas.getBoundingClientRect();
     var u = Math.max(0, Math.min(1, (clientX - rect.left) / rect.width));
@@ -1859,9 +2418,44 @@
     cam.goalTz = (v - 0.5) * continent.worldD;
     clampCamTarget();
   }
-  minimapCanvas.addEventListener('pointerdown', function (e) { e.stopPropagation(); draggingMini = true; jumpFromMinimap(e.clientX, e.clientY); });
-  window.addEventListener('pointermove', function (e) { if (draggingMini) jumpFromMinimap(e.clientX, e.clientY); });
-  window.addEventListener('pointerup', function () { draggingMini = false; });
+  if (topMinimapCard) {
+    topMinimapCard.addEventListener('pointerdown', function (e) {
+      e.stopPropagation();
+      draggingMini = true;
+      miniMoved = false;
+      miniDownX = e.clientX;
+      miniDownY = e.clientY;
+    });
+    topMinimapCard.addEventListener('keydown', function (e) {
+      if (e.key === 'Enter' || e.key === ' ') {
+        e.preventDefault();
+        setMinimapOpen(!state.minimapOpen);
+        audio.click();
+      }
+    });
+  }
+  window.addEventListener('pointermove', function (e) {
+    if (!draggingMini) return;
+    if (Math.hypot(e.clientX - miniDownX, e.clientY - miniDownY) >= 8) {
+      miniMoved = true;
+      jumpFromMinimap(e.clientX, e.clientY);
+    }
+  });
+  window.addEventListener('pointerup', function () {
+    if (!draggingMini) return;
+    if (!miniMoved) {
+      setMinimapOpen(!state.minimapOpen);
+      audio.click();
+    }
+    draggingMini = false;
+  });
+  window.addEventListener('pointercancel', function () { draggingMini = false; });
+  document.addEventListener('pointerdown', function (e) {
+    if (!state.minimapOpen) return;
+    if (topMinimapCard && topMinimapCard.contains(e.target)) return;
+    if (minimapNavPop && minimapNavPop.contains(e.target)) return;
+    setMinimapOpen(false);
+  });
 
   worldPinsLayer.addEventListener('click', function (e) {
     var btn = e.target.closest('.world-pin[data-cap-id]');
@@ -1879,39 +2473,32 @@
   });
 
   /* ---- UI Button Bindings ---- */
-  document.querySelectorAll('.diff-btn').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      document.querySelectorAll('.diff-btn').forEach(function (b) { b.classList.remove('active'); });
-      btn.classList.add('active');
-      state.diff = btn.dataset.diff;
-      audio.click();
-    });
-  });
-
-  document.getElementById('btn-play').addEventListener('click', function () { resetMatch(false); });
   document.getElementById('btn-replay').addEventListener('click', function () { resetMatch(false); });
-  document.getElementById('btn-restart-pause').addEventListener('click', function () { resetMatch(false); });
-  document.getElementById('btn-resume').addEventListener('click', function () { state.mode = 'playing'; pauseOverlay.classList.add('hidden'); audio.click(); });
-  document.getElementById('btn-menu').addEventListener('click', function () {
-    pauseOverlay.classList.add('hidden'); hudTop.classList.add('hidden'); hudBottom.classList.add('hidden');
-    setMinimapOpen(false); gestureHint.classList.add('hidden'); cityCard.classList.add('hidden');
-    radialMenu.classList.add('hidden'); worldHud.classList.add('hidden'); worldPinsLayer.classList.add('hidden');
-    dangerVignette.classList.add('hidden'); dangerAlert.classList.add('hidden');
-    closeAllModals();
-    titleScreen.classList.remove('hidden'); state.mode = 'title'; audio.click();
-  });
-  document.getElementById('btn-pause').addEventListener('click', function () {
-    if (state.mode === 'playing') { state.mode = 'paused'; pauseOverlay.classList.remove('hidden'); audio.click(); }
-  });
-
-  btnSpeed.addEventListener('click', function () {
-    state.speed = state.speed === 1 ? 2 : state.speed === 2 ? 3 : 1;
-    btnSpeed.textContent = state.speed + '×';
-    btnSpeed.classList.toggle('active', state.speed > 1);
-    audio.click();
-  });
-  document.getElementById('btn-rotate').addEventListener('click', function () { cam.goalYaw += Math.PI * 0.5; audio.click(); });
-  btnSound.addEventListener('click', function () { btnSound.textContent = audio.toggle() ? '🔊' : '🔇'; });
+  if (btnSoundEq) {
+    btnSoundEq.addEventListener('click', function () {
+      var on = audio.toggle();
+      btnSoundEq.textContent = on ? '🔊' : '🔇';
+      btnSoundEq.classList.toggle('muted', !on);
+      btnSoundEq.title = on ? 'كتم الصوت' : 'تشغيل الصوت';
+    });
+  }
+  if (capitalMarker) {
+    capitalMarker.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var capId = continent.capitalIndices[CG.OWNER_PLAYER] || 0;
+      cam.goalTx = continent.x[capId];
+      cam.goalTz = continent.z[capId];
+      cam.goalDist = 82;
+      state.selectedId = capId;
+      state.radialId = -1;
+      setMinimapOpen(false);
+      clampCamTarget();
+      audio.select();
+      refreshLOD(true);
+      updateHUD();
+      updateCapitalMarker();
+    });
+  }
 
   document.getElementById('btn-jump-capital').addEventListener('click', function () {
     var capId = continent.capitalIndices[CG.OWNER_PLAYER] || 0;
@@ -1942,16 +2529,6 @@
     setMinimapOpen(false);
   });
 
-  btnToggleMinimap.addEventListener('click', function (e) {
-    e.stopPropagation();
-    setMinimapOpen(!state.minimapOpen);
-    audio.click();
-  });
-  document.getElementById('btn-close-minimap').addEventListener('click', function () {
-    setMinimapOpen(false);
-    audio.click();
-  });
-  minimapBackdrop.addEventListener('click', function () { setMinimapOpen(false); });
   dangerAlert.addEventListener('click', function () {
     var tid = state.dangerTargetId;
     if (tid >= 0) {
@@ -1994,6 +2571,15 @@
     e.stopPropagation();
     if (state.radialId >= 0) openCastleInfoModal(state.radialId);
   });
+  var radUpgradeBtn = document.getElementById('rad-upgrade');
+  if (radUpgradeBtn) {
+    radUpgradeBtn.addEventListener('click', function (e) {
+      e.stopPropagation();
+      var sid = state.radialId;
+      if (sid < 0 || continent.owner[sid] !== CG.OWNER_PLAYER) return;
+      upgradePlayerCastle(sid, true);
+    });
+  }
 
   // Pre-Attack Slider & Actions
   document.getElementById('close-preattack').addEventListener('click', function () { preattackOverlay.classList.add('hidden'); });
@@ -2002,7 +2588,10 @@
     btn.addEventListener('click', function () {
       var slider = document.getElementById('pa-slider');
       var max = parseInt(slider.max, 10) || 1;
-      slider.value = btn.dataset.val ? btn.dataset.val : String(Math.max(1, Math.round(max * parseFloat(btn.dataset.pct))));
+      if (btn.dataset.pct) {
+        state.sendPct = parseFloat(btn.dataset.pct);
+        slider.value = String(Math.max(1, Math.round(max * state.sendPct)));
+      }
       updatePreAttackPreview();
       audio.click();
     });
@@ -2021,24 +2610,484 @@
     showToast(isScout ? 'تم إرسال كشافة سريع!' : 'انطلقت القوة (' + KS.formatCompact(val, true) + ') نحو الهدف!');
   });
 
-  // Bottom-Left Hex One-Tap Quick-Switch Loadout Button
-  hexLoadoutBtn.addEventListener('click', function () {
-    var order = KS.LOADOUT_META.map(function (m) { return m.id; });
-    var idx = order.indexOf(state.meta.activeLoadout);
-    state.meta.activeLoadout = order[(idx + 1) % order.length];
-    updateHexLoadoutBtn();
-    audio.select();
-    var m = KS.LOADOUT_META[(idx + 1) % order.length];
-    showToast('تم تبديل الطقم إلى: ' + m.icon + ' ' + m.label);
-  });
+  // Top-Right Player Portrait Avatar -> Opens Equipment & 4 Loadouts
+  if (btnPlayerAvatar) {
+    btnPlayerAvatar.addEventListener('click', function () { openEquipmentModal(); audio.click(); });
+  }
 
-  // Bottom Dock Buttons
-  document.getElementById('btn-open-equip').addEventListener('click', function () { openEquipmentModal(); audio.click(); });
+  // Bottom Dock Buttons (2 buttons: القلاع / الجباية)
   document.getElementById('close-equipment').addEventListener('click', function () { equipmentOverlay.classList.add('hidden'); if (heroViewer) heroViewer.stop(); });
-  document.getElementById('btn-open-kingdom').addEventListener('click', function () { openKingdomModal('skills'); audio.click(); });
-  document.getElementById('close-kingdom').addEventListener('click', function () { kingdomOverlay.classList.add('hidden'); });
   document.getElementById('btn-open-cities').addEventListener('click', function () { openCitiesModal(); audio.click(); });
   document.getElementById('close-cities').addEventListener('click', function () { citiesOverlay.classList.add('hidden'); });
+
+  /* ---- Guilds, Power Ranking & Automatic 30-Day Season System (v3.13.0) ---- */
+  function escapeHtml(s) {
+    return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+  function getGearBonusTotal() {
+    var b = getTotals();
+    return (b.atk || 0) + (b.def || 0) + (b.gen || 0) + (b.spd || 0);
+  }
+  function getLiveRankings() {
+    return KS.buildPowerRankings(continent, FACTIONS, getGearBonusTotal(), guildState);
+  }
+  function medalForRank(r) {
+    return r === 1 ? '🥇' : r === 2 ? '🥈' : r === 3 ? '🥉' : ('#' + r);
+  }
+  function updateSeasonPillUI() {
+    var rem = Math.max(0, seasonState.endsAt - Date.now());
+    var pill = document.getElementById('rank-season-pill');
+    if (pill) {
+      pill.textContent = 'الموسم ' + seasonState.seasonNumber + ' • يتبقى ' + KS.formatSeasonRemaining(rem);
+    }
+  }
+  function openGuildsModal() {
+    closeAllModals();
+    state.radialId = -1;
+    uiSocial.confirmDisband = false;
+    renderGuildsModal();
+    guildsOverlay.classList.remove('hidden');
+  }
+  function renderGuildsModal() {
+    document.querySelectorAll('#guild-tabs .social-tab').forEach(function (t) {
+      t.classList.toggle('active', t.dataset.gtab === uiSocial.guildTab);
+    });
+    var body = document.getElementById('guild-body');
+    var rk = getLiveRankings();
+    var pg = guildState.playerGuild;
+    var activeGuild = KS.getActivePlayerGuild(guildState);
+
+    if (uiSocial.guildTab === 'browse') {
+      body.innerHTML = '<div class="g-list">' + rk.guilds.map(function (g) {
+        var isMine = g.isPlayerGuild;
+        var isJoined = g.isJoinedByPlayer;
+        var actionHtml = isMine
+          ? '<span class="g-badge leader">نقابتك</span>'
+          : isJoined
+          ? '<button type="button" class="g-mini-btn danger" data-gact="leave-ai" data-gid="' + g.id + '">مغادرة</button>'
+          : (!pg ? '<button type="button" class="g-mini-btn" data-gact="join-ai" data-gid="' + g.id + '">انضمام</button>' : '');
+        return '<div class="g-row ' + ((isMine || isJoined) ? 'player-row' : '') + '">' +
+          '<div class="g-row-main">' +
+          '<div class="guild-crest" style="width:34px;height:34px;font-size:1.1rem;background:' + g.color + '33;border-color:' + g.color + '">' + g.emblem + '</div>' +
+          '<div class="g-row-text">' +
+          '<strong>' + escapeHtml(g.name) + ' <span class="guild-tag" style="background:' + g.color + '">[' + escapeHtml(g.tag) + ']</span>' + (g.isAI ? ' <span class="ai-label">(ذكاء اصطناعي)</span>' : '') + '</strong>' +
+          '<small>الأعضاء: ' + g.memberCount + ' • القلاع: ' + KS.formatCompact(g.castles, true) + ' • القوة: ' + KS.formatCompact(g.power, true) + '</small>' +
+          '</div></div>' + actionHtml + '</div>';
+      }).join('') + '</div>';
+      bindGuildBodyEvents(body);
+      return;
+    }
+
+    if (!activeGuild || uiSocial.editingGuild) {
+      var isEdit = !!(uiSocial.editingGuild && pg);
+      var curName = isEdit ? pg.name : '';
+      var curTag = isEdit ? pg.tag : '';
+      var curMotto = isEdit ? pg.motto : '';
+      body.innerHTML =
+        '<div class="guild-form">' +
+        '<div class="gf-row-2">' +
+        '<div class="gf-field"><label>اسم النقابة</label><input id="gf-name" class="gf-input" maxlength="22" placeholder="مثال: فرسان الخليج" value="' + escapeHtml(curName) + '"></div>' +
+        '<div class="gf-field"><label>الرمز (2–4 أحرف)</label><input id="gf-tag" class="gf-input" maxlength="4" placeholder="خليج" value="' + escapeHtml(curTag) + '"></div>' +
+        '</div>' +
+        '<div class="gf-field"><label>الشعار</label><div class="gf-pick-row">' +
+        KS.GUILD_EMBLEMS.map(function (em) {
+          return '<button type="button" class="gf-emblem-btn ' + (uiSocial.draftEmblem === em ? 'active' : '') + '" data-emblem="' + em + '">' + em + '</button>';
+        }).join('') +
+        '</div></div>' +
+        '<div class="gf-field"><label>لون الراية</label><div class="gf-pick-row">' +
+        KS.GUILD_COLORS.map(function (cl) {
+          return '<button type="button" class="gf-color-btn ' + (uiSocial.draftColor === cl ? 'active' : '') + '" data-color="' + cl + '" style="background:' + cl + '" aria-label="لون"></button>';
+        }).join('') +
+        '</div></div>' +
+        '<div class="gf-field"><label>الوصف (اختياري)</label><input id="gf-motto" class="gf-input" maxlength="60" placeholder="شعار النقابة..." value="' + escapeHtml(curMotto) + '"></div>' +
+        '<div class="gf-field"><label>الخصوصية</label><div class="gf-privacy-row">' +
+        '<button type="button" class="gf-priv-btn ' + (uiSocial.draftPrivacy === 'open' ? 'active' : '') + '" data-priv="open">مفتوحة للانضمام</button>' +
+        '<button type="button" class="gf-priv-btn ' + (uiSocial.draftPrivacy === 'invite' ? 'active' : '') + '" data-priv="invite">بدعوة فقط</button>' +
+        '</div></div>' +
+        '<div id="gf-err" class="gf-err hidden"></div>' +
+        '<button type="button" id="gf-submit-btn" class="primary-btn" style="min-height:36px;font-size:0.84rem">' + (isEdit ? 'حفظ التعديلات' : 'إنشاء النقابة') + '</button>' +
+        (isEdit ? '<button type="button" id="gf-cancel-edit" class="g-mini-btn secondary" style="min-height:30px">إلغاء التعديل</button>' : '') +
+        '</div>';
+      bindGuildBodyEvents(body);
+      return;
+    }
+
+    var gStats = rk.guilds.find(function (x) { return x.id === activeGuild.id; }) || {
+      power: 0, castles: 0, troops: 0, memberCount: activeGuild.members.length, members: activeGuild.members,
+    };
+    var isLeader = !!pg;
+    var privLabel = activeGuild.privacy === 'invite' ? 'بدعوة فقط' : 'مفتوحة للانضمام';
+    var kByFid = {};
+    rk.kingdoms.forEach(function (k) { kByFid[k.fid] = k; });
+
+    var memberRows = gStats.members.map(function (fid) {
+      var km = kByFid[fid];
+      if (!km) return '';
+      var canKick = isLeader && fid !== 1;
+      return '<div class="g-row ' + (fid === 1 ? 'player-row' : '') + '">' +
+        '<div class="g-row-main"><span class="g-dot" style="background:' + km.color + '"></span>' +
+        '<div class="g-row-text"><strong>' + escapeHtml(km.name) + (fid === 1 ? ' 👑' : ' <span class="ai-label">(ذكاء اصطناعي)</span>') + '</strong>' +
+        '<small>القلاع: ' + KS.formatCompact(km.castles, true) + ' • الجنود: ' + KS.formatCompact(km.troops, true) + ' • القوة: ' + KS.formatCompact(km.power, true) + '</small></div></div>' +
+        (canKick ? '<button type="button" class="g-mini-btn danger" data-gact="kick" data-fid="' + fid + '">إزالة</button>' : (fid === 1 && isLeader ? '<span class="g-badge leader">القائد</span>' : '')) +
+        '</div>';
+    }).join('');
+
+    var recruitHtml = '';
+    if (isLeader) {
+      var avail = rk.kingdoms.filter(function (k) { return k.fid !== 1 && activeGuild.members.indexOf(k.fid) === -1; });
+      if (avail.length > 0) {
+        recruitHtml = '<div class="g-section-title">دعوة ممالك حليفة (ذكاء اصطناعي)</div><div class="g-list">' +
+          avail.map(function (k) {
+            return '<div class="g-row">' +
+              '<div class="g-row-main"><span class="g-dot" style="background:' + k.color + '"></span>' +
+              '<div class="g-row-text"><strong>' + escapeHtml(k.name) + ' <span class="ai-label">(ذكاء اصطناعي)</span></strong>' +
+              '<small>القلاع: ' + KS.formatCompact(k.castles, true) + ' • القوة: ' + KS.formatCompact(k.power, true) + '</small></div></div>' +
+              '<button type="button" class="g-mini-btn" data-gact="invite" data-fid="' + k.fid + '">+ دعوة</button></div>';
+          }).join('') + '</div>';
+      }
+    }
+
+    var actionsHtml = isLeader
+      ? '<div class="g-actions-row">' +
+        '<button type="button" class="g-mini-btn secondary" data-gact="edit">تعديل النقابة</button>' +
+        '<button type="button" class="g-mini-btn danger" data-gact="disband">' + (uiSocial.confirmDisband ? 'تأكيد حل النقابة؟' : 'حل النقابة') + '</button>' +
+        '</div>'
+      : '<button type="button" class="g-mini-btn danger" data-gact="leave-ai" data-gid="' + activeGuild.id + '">مغادرة النقابة</button>';
+
+    body.innerHTML =
+      '<div class="guild-hero-card" style="border-color:' + activeGuild.color + '">' +
+      '<div class="guild-crest" style="background:' + activeGuild.color + '33;border-color:' + activeGuild.color + '">' + activeGuild.emblem + '</div>' +
+      '<div class="guild-hero-info">' +
+      '<div class="guild-hero-title"><span>' + escapeHtml(activeGuild.name) + '</span><span class="guild-tag" style="background:' + activeGuild.color + '">[' + escapeHtml(activeGuild.tag) + ']</span></div>' +
+      (activeGuild.motto ? '<div class="guild-motto">' + escapeHtml(activeGuild.motto) + '</div>' : '') +
+      '<div class="guild-badges">' +
+      (isLeader ? '<span class="g-badge leader">👑 القائد</span>' : '<span class="g-badge">تحالف ذكاء اصطناعي</span>') +
+      '<span class="g-badge">' + privLabel + '</span>' +
+      '</div></div></div>' +
+      '<div class="guild-stats-grid">' +
+      '<div class="g-stat"><strong>' + KS.formatCompact(gStats.power, true) + '</strong><span>القوة</span></div>' +
+      '<div class="g-stat"><strong>' + KS.formatCompact(gStats.castles, true) + '</strong><span>القلاع</span></div>' +
+      '<div class="g-stat"><strong>' + KS.formatCompact(gStats.troops, true) + '</strong><span>الجنود</span></div>' +
+      '<div class="g-stat"><strong>' + gStats.memberCount + '</strong><span>الأعضاء</span></div>' +
+      '</div>' +
+      '<div class="g-section-title">الأعضاء (' + gStats.memberCount + ')</div>' +
+      '<div class="g-list">' + memberRows + '</div>' +
+      recruitHtml + actionsHtml;
+    bindGuildBodyEvents(body);
+  }
+  function bindGuildBodyEvents(body) {
+    body.querySelectorAll('.gf-emblem-btn').forEach(function (b) {
+      b.addEventListener('click', function () {
+        uiSocial.draftEmblem = b.dataset.emblem;
+        body.querySelectorAll('.gf-emblem-btn').forEach(function (x) { x.classList.toggle('active', x === b); });
+        audio.click();
+      });
+    });
+    body.querySelectorAll('.gf-color-btn').forEach(function (b) {
+      b.addEventListener('click', function () {
+        uiSocial.draftColor = b.dataset.color;
+        body.querySelectorAll('.gf-color-btn').forEach(function (x) { x.classList.toggle('active', x === b); });
+        audio.click();
+      });
+    });
+    body.querySelectorAll('.gf-priv-btn').forEach(function (b) {
+      b.addEventListener('click', function () {
+        uiSocial.draftPrivacy = b.dataset.priv;
+        body.querySelectorAll('.gf-priv-btn').forEach(function (x) { x.classList.toggle('active', x === b); });
+        audio.click();
+      });
+    });
+    var subBtn = body.querySelector('#gf-submit-btn');
+    if (subBtn) {
+      subBtn.addEventListener('click', function () {
+        var nm = (body.querySelector('#gf-name').value || '').trim().slice(0, 22);
+        var tg = (body.querySelector('#gf-tag').value || '').trim().slice(0, 4);
+        var mt = (body.querySelector('#gf-motto').value || '').trim().slice(0, 60);
+        var errEl = body.querySelector('#gf-err');
+        if (!nm) { errEl.textContent = 'أدخل اسم النقابة'; errEl.classList.remove('hidden'); audio.error(); return; }
+        if (tg.length < 2) { errEl.textContent = 'الرمز يجب أن يكون من 2 إلى 4 أحرف'; errEl.classList.remove('hidden'); audio.error(); return; }
+        if (uiSocial.editingGuild && guildState.playerGuild) {
+          guildState.playerGuild.name = nm;
+          guildState.playerGuild.tag = tg;
+          guildState.playerGuild.emblem = uiSocial.draftEmblem;
+          guildState.playerGuild.color = uiSocial.draftColor;
+          guildState.playerGuild.motto = mt;
+          guildState.playerGuild.privacy = uiSocial.draftPrivacy;
+          showToast('تم تحديث بيانات النقابة [' + tg + ']');
+        } else {
+          guildState.playerGuild = {
+            id: 'pg_' + Date.now(),
+            name: nm,
+            tag: tg,
+            emblem: uiSocial.draftEmblem,
+            color: uiSocial.draftColor,
+            motto: mt,
+            privacy: uiSocial.draftPrivacy,
+            members: [1],
+          };
+          guildState.joinedAiGuildId = null;
+          showToast('تم إنشاء نقابة ' + nm + ' [' + tg + ']!');
+        }
+        uiSocial.editingGuild = false;
+        KS.saveGuildState(guildState);
+        audio.upgrade();
+        renderGuildsModal();
+      });
+    }
+    var cancelEdit = body.querySelector('#gf-cancel-edit');
+    if (cancelEdit) {
+      cancelEdit.addEventListener('click', function () {
+        uiSocial.editingGuild = false;
+        renderGuildsModal();
+      });
+    }
+    body.querySelectorAll('[data-gact]').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        var act = btn.dataset.gact;
+        if (act === 'invite' && guildState.playerGuild) {
+          var fid = parseInt(btn.dataset.fid, 10);
+          if (fid >= 2 && fid <= 6 && guildState.playerGuild.members.indexOf(fid) === -1) {
+            guildState.playerGuild.members.push(fid);
+            KS.saveGuildState(guildState);
+            audio.upgrade();
+            showToast('انضمت ' + FACTIONS[fid].name + ' (ذكاء اصطناعي) إلى نقابتك');
+            renderGuildsModal();
+          }
+        } else if (act === 'kick' && guildState.playerGuild) {
+          var kfid = parseInt(btn.dataset.fid, 10);
+          guildState.playerGuild.members = guildState.playerGuild.members.filter(function (m) { return m !== kfid; });
+          KS.saveGuildState(guildState);
+          audio.click();
+          showToast('تمت إزالة ' + FACTIONS[kfid].name);
+          renderGuildsModal();
+        } else if (act === 'edit' && guildState.playerGuild) {
+          uiSocial.draftEmblem = guildState.playerGuild.emblem;
+          uiSocial.draftColor = guildState.playerGuild.color;
+          uiSocial.draftPrivacy = guildState.playerGuild.privacy;
+          uiSocial.editingGuild = true;
+          renderGuildsModal();
+        } else if (act === 'disband') {
+          if (!uiSocial.confirmDisband) {
+            uiSocial.confirmDisband = true;
+            renderGuildsModal();
+            return;
+          }
+          guildState.playerGuild = null;
+          uiSocial.confirmDisband = false;
+          uiSocial.editingGuild = false;
+          KS.saveGuildState(guildState);
+          audio.click();
+          showToast('تم حل النقابة');
+          renderGuildsModal();
+        } else if (act === 'join-ai') {
+          guildState.joinedAiGuildId = btn.dataset.gid;
+          KS.saveGuildState(guildState);
+          audio.upgrade();
+          uiSocial.guildTab = 'mine';
+          showToast('انضممت إلى التحالف');
+          renderGuildsModal();
+        } else if (act === 'leave-ai') {
+          guildState.joinedAiGuildId = null;
+          KS.saveGuildState(guildState);
+          audio.click();
+          showToast('تمت مغادرة التحالف');
+          renderGuildsModal();
+        }
+      });
+    });
+  }
+
+  function openRankingModal() {
+    closeAllModals();
+    state.radialId = -1;
+    renderRankingModal();
+    rankingOverlay.classList.remove('hidden');
+  }
+  function renderRankingModal() {
+    updateSeasonPillUI();
+    document.querySelectorAll('#rank-tabs .social-tab').forEach(function (t) {
+      t.classList.toggle('active', t.dataset.rtab === uiSocial.rankTab);
+    });
+    var rk = getLiveRankings();
+    var pk = rk.playerKingdom;
+    var sumEl = document.getElementById('rank-player-summary');
+    if (sumEl && pk) {
+      sumEl.textContent = 'ترتيبك الحالي: #' + pk.rank + ' • القوة: ' + KS.formatCompact(pk.power, true);
+    }
+    var body = document.getElementById('rank-body');
+    if (uiSocial.rankTab === 'kingdoms') {
+      body.innerHTML = '<div class="g-list">' + rk.kingdoms.map(function (k) {
+        var tagHtml = k.guildTag ? ' <span class="guild-tag" style="background:' + (k.guildColor || '#2570e8') + '">[' + escapeHtml(k.guildTag) + ']</span>' : '';
+        var rankCls = k.rank === 1 ? 'rank-top-1' : (k.rank === 2 ? 'rank-top-2' : (k.rank === 3 ? 'rank-top-3' : ''));
+        return '<div class="g-row ' + rankCls + ' ' + (k.isPlayer ? 'player-row' : '') + '" data-rk-fid="' + k.fid + '">' +
+          '<div class="g-row-main">' +
+          '<span class="g-rank-num">' + medalForRank(k.rank) + '</span>' +
+          '<span class="g-dot" style="background:' + k.color + '"></span>' +
+          '<div class="g-row-text">' +
+          '<strong>' + escapeHtml(k.name) + tagHtml + (k.isAI ? ' <span class="ai-label">(ذكاء اصطناعي)</span>' : '') + '</strong>' +
+          '<small>القلاع: ' + KS.formatCompact(k.castles, true) + ' • الجنود: ' + KS.formatCompact(k.troops, true) + '</small>' +
+          '</div></div>' +
+          '<div class="g-row-right"><strong>' + KS.formatCompact(k.power, true) + '</strong><small>قوة</small></div>' +
+          '</div>';
+      }).join('') + '</div>';
+      return;
+    }
+    if (uiSocial.rankTab === 'guilds') {
+      body.innerHTML = '<div class="g-list">' + rk.guilds.map(function (g) {
+        var hl = g.isPlayerGuild || g.isJoinedByPlayer;
+        var gRankCls = g.rank === 1 ? 'rank-top-1' : (g.rank === 2 ? 'rank-top-2' : (g.rank === 3 ? 'rank-top-3' : ''));
+        return '<div class="g-row ' + gRankCls + ' ' + (hl ? 'player-row' : '') + '">' +
+          '<div class="g-row-main">' +
+          '<span class="g-rank-num">' + medalForRank(g.rank) + '</span>' +
+          '<div class="guild-crest" style="width:30px;height:30px;font-size:1rem;background:' + g.color + '33;border-color:' + g.color + '">' + g.emblem + '</div>' +
+          '<div class="g-row-text">' +
+          '<strong>' + escapeHtml(g.name) + ' <span class="guild-tag" style="background:' + g.color + '">[' + escapeHtml(g.tag) + ']</span>' + (g.isAI ? ' <span class="ai-label">(ذكاء اصطناعي)</span>' : '') + '</strong>' +
+          '<small>الأعضاء: ' + g.memberCount + ' • القلاع: ' + KS.formatCompact(g.castles, true) + '</small>' +
+          '</div></div>' +
+          '<div class="g-row-right"><strong>' + KS.formatCompact(g.power, true) + '</strong><small>قوة</small></div>' +
+          '</div>';
+      }).join('') + '</div>';
+      return;
+    }
+    var rem = Math.max(0, seasonState.endsAt - Date.now());
+    var histHtml = seasonState.history.length === 0
+      ? '<div class="season-info-card">لا توجد مواسم سابقة مسجلة بعد — يُحفظ بطل كل موسم هنا تلقائياً عند انتهاء الـ 30 يوماً.</div>'
+      : '<div class="g-list">' + seasonState.history.map(function (h) {
+          var hTag = h.guildTag ? ' <span class="guild-tag" style="background:#2570e8">[' + escapeHtml(h.guildTag) + ']</span>' : '';
+          var pRec = typeof h.playerCastles === 'number' ? ' • قلاعك: ' + KS.formatCompact(h.playerCastles, true) : '';
+          return '<div class="g-row">' +
+            '<div class="g-row-main"><span class="g-rank-num">🏆</span>' +
+            '<div class="g-row-text"><strong>الموسم ' + h.seasonNumber + ' — ' + escapeHtml(h.championName) + hTag + '</strong>' +
+            '<small>' + escapeHtml(h.endedDate || '') + ' • قلاع البطل: ' + KS.formatCompact(h.championCastles, true) + pRec + '</small></div></div>' +
+            '<div class="g-row-right"><strong>' + KS.formatCompact(h.championPower, true) + '</strong><small>قوة</small></div></div>';
+        }).join('') + '</div>';
+    body.innerHTML =
+      '<div class="season-info-card"><strong>الموسم الحالي: ' + seasonState.seasonNumber + '</strong><br>يتبقى: ' + KS.formatSeasonRemaining(rem) + '<br>المدن والمستويات والذهب والجنود تعود للبداية كل 30 يوماً • النقابة والعتاد والجواهر محفوظة</div>' +
+      '<div class="g-section-title">سجل أبطال المواسم (' + seasonState.history.length + ')</div>' + histHtml;
+  }
+
+  function rolloverToNewSeason(showModal) {
+    var endedNum = seasonState.seasonNumber;
+    var rk = getLiveRankings();
+    var champ = rk.kingdoms[0] || { name: FACTIONS[1].name, fid: 1, guildTag: '', power: 0, castles: 1 };
+    var playerRec = rk.playerKingdom || { castles: 1, power: 0, guildTag: '' };
+    var topGuild = rk.guilds[0] || null;
+    var record = {
+      seasonNumber: endedNum,
+      endedAt: Date.now(),
+      endedDate: KS.formatSeasonDate(Date.now()),
+      championName: champ.name,
+      championFid: champ.fid,
+      guildTag: champ.guildTag || '',
+      championPower: champ.power,
+      championCastles: champ.castles,
+      playerCastles: playerRec.castles,
+      playerPower: playerRec.power,
+      topGuildName: topGuild ? topGuild.name : '',
+      topGuildTag: topGuild ? topGuild.tag : '',
+    };
+    var newHist = [record].concat(seasonState.history || []).slice(0, 20);
+    seasonState = KS.createFreshSeason(endedNum + 1, Date.now(), newHist);
+    KS.saveSeasonState(seasonState);
+
+    var keepMeta = state.meta;
+    var keepGems = state.gems;
+    clearDynamicEntities();
+    closeAllModals();
+    continent = CG.generateContinent(20261229);
+    albedoPack = CG.createContinentAlbedoTexture(continent, FACTION_HEX);
+    terrainMesh.material.map = albedoPack.texture;
+    terrainMesh.material.needsUpdate = true;
+    pathfinder = CG.buildPathfinder(continent);
+    for (var k = 0; k < TOTAL; k++) {
+      farCastles.updateInstanceColor(k, continent.owner[k], continent.type[k] === 3);
+      farCastles.updateInstanceScale(k);
+    }
+    state.elapsed = 0;
+    state.gold = 200;
+    state.totalGold = 200;
+    state.gems = keepGems;
+    state.meta = keepMeta;
+    state.aiGold = [0, 0, 200, 200, 200, 200, 200];
+    state.capturedCount = 0;
+    state.battlesWon = 0;
+    var capId = continent.capitalIndices[CG.OWNER_PLAYER] || 0;
+    state.selectedId = capId;
+    state.radialId = -1;
+    state.targetId = findNearbyEnemy(capId);
+    state.upgrades = { def: 0, gen: 0, atk: 0 };
+    state.simCursor = 0;
+    state.aiCooldowns = [0, 0, 1.8, 2.2, 2.6, 3.0, 3.4];
+    state.aiUpgradeCooldowns = [0, 0, 12, 14, 16, 18, 20];
+    state.dangerTimer = 0;
+    lastWorldPinsHtml = '';
+    dangerVignette.classList.add('hidden');
+    dangerAlert.classList.add('hidden');
+    cam.tx = cam.goalTx = continent.x[capId];
+    cam.tz = cam.goalTz = continent.z[capId];
+    cam.dist = cam.goalDist = 82;
+    recountAll();
+    refreshLOD(true);
+    updateHUD();
+    renderMinimap();
+    updateSeasonPillUI();
+
+    if (showModal) {
+      document.getElementById('sr-title').textContent = 'انتهى الموسم ' + endedNum + ' وبدأ الموسم ' + seasonState.seasonNumber + '!';
+      document.getElementById('sr-sub').textContent = 'عادت جميع القلاع الـ 10,000 إلى البداية (1/10,000 • م1) للتنافس من جديد.';
+      var cTag = record.guildTag ? ' [' + escapeHtml(record.guildTag) + ']' : '';
+      document.getElementById('sr-champ-box').innerHTML =
+        '<strong>بطل الموسم ' + endedNum + ': ' + escapeHtml(record.championName) + cTag + '</strong><br>' +
+        'القوة: ' + KS.formatCompact(record.championPower, true) + ' • القلاع: ' + KS.formatCompact(record.championCastles, true) +
+        '<br>سجّلت مملكتك: ' + KS.formatCompact(record.playerCastles, true) + ' قلعة';
+      seasonResetOverlay.classList.remove('hidden');
+    }
+    return record;
+  }
+  function checkSeasonExpiry(showModal) {
+    if (Date.now() >= seasonState.endsAt) {
+      return rolloverToNewSeason(showModal !== false);
+    }
+    return null;
+  }
+
+  document.getElementById('btn-open-guilds').addEventListener('click', function () { openGuildsModal(); audio.click(); });
+  document.getElementById('close-guilds').addEventListener('click', function () { guildsOverlay.classList.add('hidden'); });
+  document.querySelectorAll('#guild-tabs .social-tab').forEach(function (t) {
+    t.addEventListener('click', function () {
+      uiSocial.guildTab = t.dataset.gtab;
+      uiSocial.editingGuild = false;
+      uiSocial.confirmDisband = false;
+      audio.click();
+      renderGuildsModal();
+    });
+  });
+  document.getElementById('btn-open-ranking').addEventListener('click', function () { openRankingModal(); audio.click(); });
+  document.getElementById('close-ranking').addEventListener('click', function () { rankingOverlay.classList.add('hidden'); });
+  document.querySelectorAll('#rank-tabs .social-tab').forEach(function (t) {
+    t.addEventListener('click', function () {
+      uiSocial.rankTab = t.dataset.rtab;
+      audio.click();
+      renderRankingModal();
+    });
+  });
+  document.getElementById('rank-player-summary').addEventListener('click', function () {
+    if (uiSocial.rankTab !== 'kingdoms') {
+      uiSocial.rankTab = 'kingdoms';
+      renderRankingModal();
+    }
+    var row = document.querySelector('#rank-body [data-rk-fid="1"]');
+    if (row) {
+      row.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      row.classList.add('flash-row');
+      setTimeout(function () { row.classList.remove('flash-row'); }, 1200);
+    }
+  });
+  document.getElementById('btn-start-new-season').addEventListener('click', function () {
+    seasonResetOverlay.classList.add('hidden');
+    audio.upgrade();
+    showToast('بدأ الموسم ' + seasonState.seasonNumber + ' — بالتوفيق!');
+  });
   document.getElementById('cities-search').addEventListener('input', function (e) { state.citiesQuery = e.target.value; renderCitiesModal(); });
   document.querySelectorAll('.sort-btn').forEach(function (b) {
     b.addEventListener('click', function () {
@@ -2067,55 +3116,53 @@
     showToast('تم جمع جباية 10%: +' + KS.formatCompact(amt, true) + ' ذهب (تعود بعد 12 ساعة)');
   });
 
-  document.querySelectorAll('.pct-btn').forEach(function (btn) {
-    btn.addEventListener('click', function () {
-      document.querySelectorAll('.pct-btn').forEach(function (b) { b.classList.remove('active'); });
-      btn.classList.add('active');
-      state.sendPct = parseFloat(btn.dataset.pct);
-      audio.click();
-    });
-  });
-
-  btnWarcry.addEventListener('click', function () {
-    if (state.warcryCooldown > 0 || state.warcryTimer > 0) return;
-    state.warcryTimer = 10;
-    state.warcryCooldown = 34;
-    audio.warcry();
-    spawnShockwave(continent.x[0], continent.y[0], continent.z[0], '#ffe066', 24);
-    showToast('نداء النصر! سرعة وهجوم مضاعف');
-  });
-
   btnCityInfo.addEventListener('click', function () {
     if (state.selectedId >= 0) openCastleInfoModal(state.selectedId);
   });
   document.getElementById('close-castle-info').addEventListener('click', function () { castleInfoOverlay.classList.add('hidden'); });
-  document.getElementById('ci-upgrade-btn').addEventListener('click', function () {
-    var sid = state.infoCastleId;
-    if (sid < 0 || continent.owner[sid] !== CG.OWNER_PLAYER || continent.level[sid] >= KS.MAX_CASTLE_LEVEL) return;
-    var cost = KS.upgradeCostForLevel(continent.level[sid]);
-    if (state.gold < cost) { audio.error(); showToast('الذهب غير كافٍ'); return; }
+  function upgradePlayerCastle(sid, fromRadial) {
+    if (sid < 0 || continent.owner[sid] !== CG.OWNER_PLAYER) return false;
+    var curLv = continent.level[sid];
+    if (curLv >= KS.MAX_CASTLE_LEVEL) {
+      showToast('وصلت القلعة إلى أقصى مستوى (' + KS.MAX_CASTLE_LEVEL + ')');
+      return false;
+    }
+    var cost = KS.upgradeCostForLevel(curLv);
+    if (state.gold < cost) {
+      audio.error();
+      showToast('الذهب غير كافٍ للتطوير (' + KS.formatCompact(cost, true) + ' 🪙)');
+      return false;
+    }
+    var prevTier = KS.castleSizeTier(curLv);
     state.gold -= cost;
-    continent.level[sid]++;
+    continent.level[sid] = curLv + 1;
+    var nextTier = KS.castleSizeTier(continent.level[sid]);
+    farCastles.updateInstanceScale(sid);
     recountAll();
     audio.upgrade();
-    spawnShockwave(continent.x[sid], continent.y[sid], continent.z[sid], '#ffe066', 9);
+    var uMult = KS.castleGrowthMult(continent.level[sid]);
+    spawnImpactFlash(continent.x[sid], continent.y[sid] + 1.0, continent.z[sid], '#fff2b2', 6.4 * uMult);
+    spawnShockwave(continent.x[sid], continent.y[sid], continent.z[sid], '#ffe066', 10.5 * uMult);
+    spawnShockwave(continent.x[sid], continent.y[sid], continent.z[sid], '#5ec2ff', 7.4 * uMult);
+    spawnBurst(continent.x[sid], continent.y[sid] + 2.2, continent.z[sid], '#ffe066', 16, 1.5);
+    spawnBurst(continent.x[sid], continent.y[sid] + 2.2, continent.z[sid], '#7cc6ff', 8, 1.25);
+    if (fromRadial) {
+      var growNote = nextTier > prevTier ? ' • 🏰 زاد حجم القلعة!' : '';
+      showToast('تم تطوير ' + continent.getName(sid) + ' إلى م' + continent.level[sid] + growNote);
+    }
     refreshLOD(true);
-    openCastleInfoModal(sid);
     updateHUD();
+    updateRadialMenuPosition();
+    return true;
+  }
+
+  document.getElementById('ci-upgrade-btn').addEventListener('click', function () {
+    var sid = state.infoCastleId;
+    if (upgradePlayerCastle(sid, false)) openCastleInfoModal(sid);
   });
 
   btnCityUpgrade.addEventListener('click', function () {
-    var sid = state.selectedId;
-    if (sid < 0 || continent.owner[sid] !== CG.OWNER_PLAYER || continent.level[sid] >= KS.MAX_CASTLE_LEVEL) return;
-    var cost = KS.upgradeCostForLevel(continent.level[sid]);
-    if (state.gold < cost) { audio.error(); return; }
-    state.gold -= cost;
-    continent.level[sid]++;
-    recountAll();
-    audio.upgrade();
-    spawnShockwave(continent.x[sid], continent.y[sid], continent.z[sid], '#ffe066', 9);
-    refreshLOD(true);
-    updateHUD();
+    upgradePlayerCastle(state.selectedId, false);
   });
 
   /* ---- Resize Handler ---- */
@@ -2136,6 +3183,10 @@
     clockT += rawDt;
 
     oceanObj.material.uniforms.uTime.value = clockT;
+    applyDayNight(rawDt);
+    natureObj.update(clockT);
+    cloudsObj.update(rawDt, curCloudHex, curNightAmt, clockT, cam.dist);
+    waterfallsObj.update(clockT, rawDt, curNightAmt);
     if (sharedMats.dashTex) sharedMats.dashTex.offset.x -= rawDt * 0.35;
 
     for (var s = 0; s < detailPool.length; s++) {
@@ -2143,61 +3194,96 @@
       if (!sl.group.visible) continue;
       sl.flag.rotation.y = Math.sin(clockT * 4.2 + s * 0.9) * 0.24;
       if (sl.halo) sl.halo.rotation.z = clockT * 0.7;
+      if (sl.auraDisc && sl.auraDisc.visible) {
+        var ai = sl.getAuraInfo();
+        var pulse = 0.84 + Math.sin(clockT * 2.4 + ai.phase) * 0.18;
+        sl.auraMat.opacity = ai.base * pulse;
+        if (sl.capGlowRing && sl.capGlowRing.visible) {
+          sl.capGlowRingMat.opacity = (ai.isCap ? 0.56 : 0.42) * (0.82 + Math.sin(clockT * 3.1 + ai.phase) * 0.22);
+          sl.capGlowRing.scale.setScalar(0.97 + Math.sin(clockT * 2.4 + ai.phase) * 0.045);
+        }
+      }
       if (sl.flame.visible) {
         var fsc = 1.05 + Math.sin(clockT * 11 + s) * 0.14;
         sl.flame.scale.set(fsc, fsc * 1.25, 1);
       }
     }
 
+    if (selectHalo.visible) {
+      selectAuraMat.opacity = 0.42 + Math.sin(clockT * 3.4) * 0.16;
+      selectHaloInner.rotation.y = clockT * 0.45;
+    }
+
     if (targetHexOutline.visible) {
       targetHexOutline.rotation.y = Math.sin(clockT * 2.5) * 0.08;
     }
 
-    for (var pi = state.particles.length - 1; pi >= 0; pi--) {
-      var p = state.particles[pi];
+    // Update subtle ambient sunlit dust motes near the camera
+    var showMotes = cam.dist < 420;
+    for (var mi = 0; mi < ambientMotes.length; mi++) {
+      var m = ambientMotes[mi];
+      m.sprite.visible = showMotes && mi < activeMoteLimit;
+      if (!m.sprite.visible) continue;
+      var mx = cam.tx + m.ox + Math.sin(clockT * m.speed + m.phase) * 14;
+      var mz = cam.tz + m.oz + Math.cos(clockT * m.speed * 0.8 + m.phase) * 14;
+      var my = Math.max(2, continent.getHeight(mx, mz)) + m.oy + Math.sin(clockT * m.speed * 1.2 + m.phase) * 2.5;
+      m.sprite.position.set(mx, my, mz);
+      m.sprite.material.opacity = 0.16 + 0.14 * Math.sin(clockT * 1.5 + m.phase);
+    }
+
+    // Update pooled recycled particles (dust, smoke, clash sparks, impact flashes)
+    for (var pi = 0; pi < MAX_PARTICLES; pi++) {
+      var p = particlePool[pi];
+      if (!p.active) continue;
       p.life += rawDt;
-      if (p.life >= p.maxLife) { fxGroup.remove(p.sprite); p.sprite.material.dispose(); state.particles.splice(pi, 1); continue; }
-      p.vy -= 9.5 * rawDt;
+      if (p.life >= p.maxLife) {
+        p.active = false;
+        p.sprite.visible = false;
+        continue;
+      }
+      p.vy -= p.grav * rawDt;
+      if (p.drag > 0) {
+        var damp = Math.max(0, 1 - p.drag * rawDt);
+        p.vx *= damp;
+        p.vz *= damp;
+      }
       p.sprite.position.x += p.vx * rawDt;
       p.sprite.position.y += p.vy * rawDt;
       p.sprite.position.z += p.vz * rawDt;
       var t = p.life / p.maxLife;
-      p.sprite.material.opacity = 1 - t;
-      p.sprite.scale.setScalar(p.startScale * (1 - t * 0.45));
+      var fade = p.kind === 'dust' || p.kind === 'smoke' ? (Math.sin(Math.min(1, t * 4) * Math.PI * 0.5) * (1 - t)) : (1 - t * t);
+      p.sprite.material.opacity = Math.max(0, p.baseOpacity * fade);
+      p.sprite.scale.setScalar(p.startScale + (p.endScale - p.startScale) * t);
     }
 
-    for (var ari = state.arrows.length - 1; ari >= 0; ari--) {
-      var ar = state.arrows[ari];
-      ar.progress += ar.speed * rawDt;
-      if (ar.progress < 0) { ar.mesh.visible = false; continue; }
-      if (ar.progress >= 1.0) { fxGroup.remove(ar.mesh); state.arrows.splice(ari, 1); continue; }
-      ar.mesh.visible = true;
-      var u = ar.progress;
-      var px = ar.sx + (ar.ex - ar.sx) * u;
-      var pz = ar.sz + (ar.ez - ar.sz) * u;
-      var py = ar.sy + (ar.ey - ar.sy) * u + Math.sin(u * Math.PI) * ar.arc;
-      var nu = Math.min(1, u + 0.05);
-      var nx = ar.sx + (ar.ex - ar.sx) * nu;
-      var nz = ar.sz + (ar.ez - ar.sz) * nu;
-      var ny = ar.sy + (ar.ey - ar.sy) * nu + Math.sin(nu * Math.PI) * ar.arc;
-      ar.mesh.position.set(px, py, pz);
-      ar.mesh.lookAt(nx, ny, nz);
-    }
-
-    for (var si = state.shockwaves.length - 1; si >= 0; si--) {
-      var sw = state.shockwaves[si];
+    // Update pooled glowing shockwave rings
+    for (var si = 0; si < MAX_SHOCKWAVES; si++) {
+      var sw = shockwavePool[si];
+      if (!sw.active) continue;
       sw.life += rawDt;
-      if (sw.life >= sw.maxLife) { fxGroup.remove(sw.mesh); sw.mesh.geometry.dispose(); sw.mesh.material.dispose(); state.shockwaves.splice(si, 1); continue; }
+      if (sw.life >= sw.maxLife) {
+        sw.active = false;
+        sw.mesh.visible = false;
+        continue;
+      }
       var st = sw.life / sw.maxLife;
-      sw.mesh.scale.setScalar(1 + st * sw.maxScale);
-      sw.mesh.material.opacity = (1 - st) * 0.9;
+      var ease = 1 - (1 - st) * (1 - st);
+      sw.mesh.scale.setScalar(sw.startScale + ease * sw.maxScale);
+      sw.mesh.material.opacity = Math.max(0, (1 - st) * 0.92);
     }
 
-    if (state.mode === 'playing') {
-      var simDt = rawDt * state.speed;
+    if (state.mode === 'intro' && !introDone) {
+      introElapsedMs = Math.min(INTRO_DURATION_MS, introElapsedMs + rawDt * 1000);
+      var introPct = (introElapsedMs / INTRO_DURATION_MS) * 100;
+      applyIntroProgress(introPct);
+      // Gentle cinematic pan over the expanded world during the 10s intro
+      cam.goalYaw = 0.25 + Math.sin(clockT * 0.22) * 0.32;
+      if (introElapsedMs >= INTRO_DURATION_MS) {
+        finishIntroAndPlay(false);
+      }
+    } else if (state.mode === 'playing') {
+      var simDt = rawDt;
       state.elapsed += simDt;
-      if (state.warcryTimer > 0) state.warcryTimer = Math.max(0, state.warcryTimer - simDt);
-      else if (state.warcryCooldown > 0) state.warcryCooldown = Math.max(0, state.warcryCooldown - simDt);
       stepSimulation(simDt);
     }
 
@@ -2205,6 +3291,7 @@
     updateDangerOverlay(rawDt);
     updateRadialMenuPosition();
     updateWorldOverlay();
+    updateCapitalMarker();
 
     state.lodTimer += rawDt;
     if (state.lodTimer >= 0.14) { state.lodTimer = 0; refreshLOD(false); }
@@ -2214,6 +3301,13 @@
 
     state.minimapTimer += rawDt;
     if (state.mode === 'playing' && state.minimapTimer >= 0.35) { state.minimapTimer = 0; renderMinimap(); }
+
+    seasonCheckTimer += rawDt;
+    if (state.mode === 'playing' && seasonCheckTimer >= 10) {
+      seasonCheckTimer = 0;
+      checkSeasonExpiry(true);
+      if (!rankingOverlay.classList.contains('hidden')) updateSeasonPillUI();
+    }
 
     renderer.render(scene, camera);
   }
@@ -2236,7 +3330,32 @@
         worldW: continent.worldW,
         worldD: continent.worldD,
         capitalIds: continent.capitalIndices,
+        nature: natureObj && natureObj.getCounts ? natureObj.getCounts() : null,
       };
+    },
+    getBridges: function () {
+      return (continent.bridges || []).map(function (b) {
+        return {
+          label: b.label, kind: b.kind, major: !!b.major,
+          x1: b.x1, z1: b.z1, x2: b.x2, z2: b.z2,
+          h1: Number(continent.getHeight(b.x1, b.z1).toFixed(2)),
+          h2: Number(continent.getHeight(b.x2, b.z2).toFixed(2)),
+          len: Math.round(Math.hypot(b.x2 - b.x1, b.z2 - b.z1)),
+        };
+      });
+    },
+    findPath: function (fromId, toId) {
+      return pathfinder ? pathfinder.findPath(fromId, toId) : null;
+    },
+    getWaterfallSites: function () {
+      return waterfallsObj && waterfallsObj.sites ? waterfallsObj.sites : [];
+    },
+    getWaterfallOffsetY: function () {
+      return texPack.waterfall ? Number(texPack.waterfall.offset.y.toFixed(4)) : null;
+    },
+    setDayTime: function (t) {
+      dayTime = ((t % 1) + 1) % 1;
+      applyDayNight(0);
     },
     getKingdomCounts: function () {
       recountAll();
@@ -2315,9 +3434,37 @@
       if (typeof yaw === 'number') cam.yaw = cam.goalYaw = yaw;
       if (typeof pitch === 'number') cam.pitch = cam.goalPitch = pitch;
       refreshLOD(true); renderMinimap(); updateCamera(0.016); updateWorldOverlay(); updateRadialMenuPosition();
+      updateCapitalMarker();
       renderer.render(scene, camera);
     },
-    startPlaying: function () { resetMatch(false); },
+    getCapitalMarkerState: function () {
+      if (!capitalMarker) return { exists: false };
+      var r = capitalMarker.getBoundingClientRect();
+      return {
+        exists: true,
+        visible: !capitalMarker.classList.contains('hidden'),
+        distLabel: capitalMarkerDist ? capitalMarkerDist.textContent : '',
+        rect: { x: Math.round(r.x), y: Math.round(r.y), w: Math.round(r.width), h: Math.round(r.height) },
+        camTx: Math.round(cam.tx),
+        camTz: Math.round(cam.tz),
+        capX: Math.round(continent.x[continent.capitalIndices[CG.OWNER_PLAYER] || 0]),
+        capZ: Math.round(continent.z[continent.capitalIndices[CG.OWNER_PLAYER] || 0]),
+      };
+    },
+    startPlaying: function () { finishIntroAndPlay(true); },
+    setIntroProgress: function (pct) {
+      introDone = false;
+      state.mode = 'intro';
+      introElapsedMs = (Math.max(0, Math.min(100, pct)) / 100) * INTRO_DURATION_MS;
+      hudTop.classList.add('hidden');
+      hudBottom.classList.add('hidden');
+      if (introScreen) {
+        introScreen.classList.remove('hidden');
+        introScreen.classList.remove('fade-out');
+      }
+      applyIntroProgress(pct);
+      return { pct: Math.round(pct), stage: introStageEl ? introStageEl.textContent : '' };
+    },
     openRadialOnEnemy: function () {
       var tgt = state.targetId >= 0 ? state.targetId : findNearbyEnemy(state.selectedId >= 0 ? state.selectedId : 0);
       if (tgt >= 0) {
@@ -2335,6 +3482,57 @@
         refreshLOD(true); updateCamera(0.016); updateRadialMenuPosition(); renderer.render(scene, camera);
       }
       return tgt;
+    },
+    openRadialOnOwn: function (id, goldAmt) {
+      var cid = typeof id === 'number' ? id : (continent.capitalIndices[CG.OWNER_PLAYER] || 0);
+      if (typeof goldAmt === 'number') state.gold = goldAmt;
+      state.radialId = cid;
+      state.selectedId = cid;
+      cam.tx = cam.goalTx = continent.x[cid];
+      cam.tz = cam.goalTz = continent.z[cid];
+      cam.dist = cam.goalDist = 56;
+      refreshLOD(true); updateCamera(0.016); updateHUD(); updateRadialMenuPosition(); renderer.render(scene, camera);
+      return cid;
+    },
+    getCastleVisualMetrics: function (ids) {
+      var list = Array.isArray(ids) ? ids : [0];
+      return list.map(function (cid) {
+        var det = null;
+        for (var i = 0; i < detailPool.length; i++) {
+          if (detailPool[i].getCastleId() === cid) { det = detailPool[i]; break; }
+        }
+        return {
+          id: cid,
+          name: continent.getName(cid),
+          type: continent.type[cid],
+          owner: continent.owner[cid],
+          level: continent.level[cid],
+          tier: KS.castleSizeTier(continent.level[cid]),
+          growthMult: KS.castleGrowthMult(continent.level[cid]),
+          expectedScale: Number(KS.castleVisualScale(continent.level[cid]).toFixed(4)),
+          actualScale: det ? Number(det.group.scale.x.toFixed(4)) : null,
+          x: Number(continent.x[cid].toFixed(1)),
+          z: Number(continent.z[cid].toFixed(1)),
+        };
+      });
+    },
+    focusPoint: function (x, z, dist, pitch) {
+      cam.tx = cam.goalTx = x;
+      cam.tz = cam.goalTz = z;
+      if (typeof dist === 'number') cam.dist = cam.goalDist = dist;
+      if (typeof pitch === 'number') cam.pitch = cam.goalPitch = pitch;
+      refreshLOD(true); updateCamera(0.016); updateRadialMenuPosition(); renderer.render(scene, camera);
+    },
+    getNearbyCastles: function (cid, count) {
+      var cx = continent.x[cid], cz = continent.z[cid];
+      var arr = [];
+      for (var i = 0; i < TOTAL; i++) {
+        if (i === cid) continue;
+        var d = Math.hypot(continent.x[i] - cx, continent.z[i] - cz);
+        if (d < 80) arr.push({ id: i, d: Number(d.toFixed(1)), type: continent.type[i], level: continent.level[i] });
+      }
+      arr.sort(function (a, b) { return a.d - b.d; });
+      return arr.slice(0, count || 6);
     },
     scoutTarget: function () {
       var tid = state.targetId >= 0 ? state.targetId : findNearbyEnemy(state.selectedId >= 0 ? state.selectedId : 0);
@@ -2356,9 +3554,63 @@
       }
     },
     openEquipment: function () { openEquipmentModal(); },
-    openKingdom: function (tab) { openKingdomModal(tab || 'skills'); },
     openCities: function () { openCitiesModal(); },
     closeModals: function () { closeAllModals(); },
+    openGuilds: function (tab) {
+      if (tab) uiSocial.guildTab = tab;
+      openGuildsModal();
+    },
+    openRanking: function (tab) {
+      if (tab) uiSocial.rankTab = tab;
+      openRankingModal();
+    },
+    getGuildState: function () { return guildState; },
+    getSeasonState: function () { return seasonState; },
+    getRankings: function () { return getLiveRankings(); },
+    getWallDefenseInfo: function (id) {
+      var cid = typeof id === 'number' ? id : 0;
+      var lv = continent.level[cid];
+      return {
+        id: cid,
+        level: lv,
+        troops: continent.troops[cid],
+        wallDefense: KS.baseWallDefense(lv),
+        totalDefense: KS.totalCastleDefense(lv, continent.troops[cid], 0),
+      };
+    },
+    grantCastlesForSeasonTest: function (count, levelVal, goldAmt) {
+      var target = Math.max(1, Math.min(500, Math.floor(count || 100)));
+      var lv = Math.max(1, Math.min(KS.MAX_CASTLE_LEVEL, Math.floor(levelVal || 10)));
+      var owned = 0;
+      for (var i = 0; i < TOTAL; i++) {
+        if (continent.owner[i] === CG.OWNER_PLAYER) {
+          continent.level[i] = lv;
+          continent.troops[i] = Math.max(continent.troops[i], 250);
+          farCastles.updateInstanceScale(i);
+          owned++;
+        }
+      }
+      for (var j = 0; j < TOTAL && owned < target; j++) {
+        if (continent.owner[j] === CG.OWNER_NEUTRAL) {
+          continent.owner[j] = CG.OWNER_PLAYER;
+          continent.level[j] = lv;
+          continent.troops[j] = 180;
+          continent.scouted[j] = 1;
+          farCastles.updateInstanceColor(j, CG.OWNER_PLAYER, continent.type[j] === 3);
+          farCastles.updateInstanceScale(j);
+          owned++;
+        }
+      }
+      if (typeof goldAmt === 'number') state.gold = goldAmt;
+      recountAll();
+      refreshLOD(true);
+      updateHUD();
+      return { playerCastles: state.countsByOwner[CG.OWNER_PLAYER], gold: state.gold, level: lv };
+    },
+    checkSeasonRolloverNow: function () {
+      seasonState = KS.loadSeasonState();
+      return checkSeasonExpiry(true);
+    },
     collectTax: function () { document.getElementById('btn-collect-tax').click(); },
     goWorldOverview: function () {
       cam.tx = cam.goalTx = 0; cam.tz = cam.goalTz = 0; cam.dist = cam.goalDist = getWorldOverviewDist();
@@ -2395,6 +3647,7 @@
     setCastleLevelAndGold: function (id, lv, goldAmt) {
       var cid = typeof id === 'number' ? id : 0;
       continent.level[cid] = Math.max(1, Math.min(KS.MAX_CASTLE_LEVEL, Math.floor(lv)));
+      farCastles.updateInstanceScale(cid);
       if (typeof goldAmt === 'number') state.gold = goldAmt;
       recountAll();
       refreshLOD(true);
@@ -2510,6 +3763,101 @@
         return { id: r.id, biome: r.biome, height: r.height, lobes: (r.lobes || []).length };
       });
     },
+    getVisualStats: function () {
+      var activeP = 0, activeSW = 0, dustN = 0, sparkN = 0;
+      for (var i = 0; i < MAX_PARTICLES; i++) {
+        if (particlePool[i].active) {
+          activeP++;
+          if (particlePool[i].kind === 'dust') dustN++;
+          else if (particlePool[i].kind === 'spark' || particlePool[i].kind === 'flash') sparkN++;
+        }
+      }
+      for (var j = 0; j < MAX_SHOCKWAVES; j++) if (shockwavePool[j].active) activeSW++;
+      var capAura = false;
+      for (var d = 0; d < detailPool.length; d++) {
+        if (detailPool[d].getCastleId() === 0 && detailPool[d].auraDisc && detailPool[d].auraDisc.visible) capAura = true;
+      }
+      return {
+        poolCapacity: MAX_PARTICLES,
+        activeParticles: activeP,
+        activeDust: dustN,
+        activeSparks: sparkN,
+        activeShockwaves: activeSW,
+        ambientMotes: AMBIENT_MOTE_COUNT,
+        capitalAuraVisible: capAura,
+        exposure: renderer.toneMappingExposure,
+      };
+    },
+    triggerCombatFxDemo: function () {
+      var nbrs = continent.neighborIds.subarray(continent.neighborOffsets[0], continent.neighborOffsets[1]);
+      var tid = nbrs[0];
+      var mx = (continent.x[0] + continent.x[tid]) * 0.5;
+      var mz = (continent.z[0] + continent.z[tid]) * 0.5;
+      continent.troops[0] = Math.max(continent.troops[0], 120);
+      state.selectedId = 0;
+      state.targetId = tid;
+      spawnArmy(0, tid, 45, true, false);
+      var last = state.armies[state.armies.length - 1];
+      if (last) {
+        last.elapsed = last.duration * 0.45;
+        last.progress = 0.45;
+        var sp = pathfinder.samplePath(last.pathObj, last.progress);
+        var sy = Math.max(1.2, continent.getHeight(sp.x, sp.z));
+        for (var k = 0; k < 5; k++) {
+          var dPt = pathfinder.samplePath(last.pathObj, Math.max(0.05, last.progress - k * 0.055));
+          spawnDustPuff(dPt.x, Math.max(1.2, continent.getHeight(dPt.x, dPt.z)) + 0.15, dPt.z, 3, 1.55);
+        }
+        last.visual.group.position.set(sp.x, sy + 1.95, sp.z);
+        last.visual.group.rotation.y = Math.atan2(sp.dx, sp.dz);
+      }
+      var tx = continent.x[tid], ty = continent.y[tid], tz = continent.z[tid];
+      spawnImpactFlash(tx, ty, tz, '#fff0ad', 6.4);
+      spawnBurst(tx, ty, tz, '#ffaa22', 26, 1.8);
+      spawnBurst(tx, ty, tz, '#ffffff', 12, 1.4);
+      spawnShockwave(tx, ty, tz, '#ffbe4a', 11.5);
+      spawnShockwave(tx, ty, tz, '#38bdf8', 7.8);
+      // Advance particle/shockwave simulation slightly so sparks fan out clearly into a starburst
+      for (var step = 0; step < 6; step++) {
+        var sdt = 0.036;
+        for (var pi2 = 0; pi2 < MAX_PARTICLES; pi2++) {
+          var pp = particlePool[pi2];
+          if (!pp.active) continue;
+          pp.life += sdt;
+          if (pp.life >= pp.maxLife) { pp.active = false; pp.sprite.visible = false; continue; }
+          pp.vy -= pp.grav * sdt;
+          if (pp.drag > 0) { var dm = Math.max(0, 1 - pp.drag * sdt); pp.vx *= dm; pp.vz *= dm; }
+          pp.sprite.position.x += pp.vx * sdt;
+          pp.sprite.position.y += pp.vy * sdt;
+          pp.sprite.position.z += pp.vz * sdt;
+          var pt = pp.life / pp.maxLife;
+          var pf = pp.kind === 'dust' || pp.kind === 'smoke' ? (Math.sin(Math.min(1, pt * 4) * Math.PI * 0.5) * (1 - pt)) : (1 - pt * pt);
+          pp.sprite.material.opacity = Math.max(0, pp.baseOpacity * pf);
+          pp.sprite.scale.setScalar(pp.startScale + (pp.endScale - pp.startScale) * pt);
+        }
+        for (var si2 = 0; si2 < MAX_SHOCKWAVES; si2++) {
+          var sww = shockwavePool[si2];
+          if (!sww.active) continue;
+          sww.life += sdt;
+          var stt = sww.life / sww.maxLife;
+          var e2 = 1 - (1 - stt) * (1 - stt);
+          sww.mesh.scale.setScalar(sww.startScale + e2 * sww.maxScale);
+          sww.mesh.material.opacity = Math.max(0, (1 - stt) * 0.92);
+        }
+      }
+      cam.tx = cam.goalTx = mx;
+      cam.tz = cam.goalTz = mz;
+      cam.dist = cam.goalDist = 86;
+      cam.yaw = cam.goalYaw = 0.18;
+      cam.pitch = cam.goalPitch = 0.80;
+      state.radialId = -1;
+      closeAllModals();
+      refreshLOD(true);
+      updateCamera(0.016);
+      updateWorldOverlay();
+      updateRadialMenuPosition();
+      renderer.render(scene, camera);
+      return this.getVisualStats();
+    },
     getMinMountainCastleMargin: function () {
       var minM = 1e9;
       for (var i = 0; i < TOTAL; i++) {
@@ -2555,8 +3903,143 @@
       renderer.render(scene, camera);
       return { fromId: 0, toId: tgtId, toName: continent.getName(tgtId), audit: aud };
     },
+    setGraphicsQuality: function (q) {
+      applyGraphicsQuality(q, true);
+      renderer.render(scene, camera);
+      return this.getGraphicsStats();
+    },
+    getGraphicsQuality: function () { return gfxQuality; },
+    getGraphicsStats: function () {
+      var cfg = GFX_PRESETS[gfxQuality];
+      var nc = natureObj.getCounts();
+      return {
+        quality: gfxQuality,
+        label: cfg.label,
+        saved: (function () { try { return localStorage.getItem(GFX_KEY); } catch (e) { return null; } })(),
+        dpr: renderer.getPixelRatio(),
+        shadowsEnabled: renderer.shadowMap.enabled,
+        shadowSize: sunLight.shadow.mapSize.x,
+        drawDist: camera.far,
+        fogDensity: Number(scene.fog.density.toFixed(6)),
+        cloudsActive: cloudsObj.getCount(),
+        cloudsTotal: cloudsObj.total,
+        waterfallsCount: waterfallsObj.sites.length,
+        riversCount: (continent.rivers || []).length,
+        ambientMotesActive: activeMoteLimit,
+        dayTime: Number(dayTime.toFixed(3)),
+        nightAmt: Number(curNightAmt.toFixed(3)),
+        nature: nc,
+      };
+    },
+    setTimeOfDay: function (t, pauseCycle) {
+      dayTime = ((Number(t) || 0) % 1 + 1) % 1;
+      if (typeof pauseCycle === 'boolean') dayPaused = pauseCycle;
+      applyDayNight(0);
+      cloudsObj.update(0, curCloudHex, curNightAmt, clockT);
+      waterfallsObj.update(clockT, 0.016, curNightAmt);
+      updateCamera(0.016);
+      renderer.render(scene, camera);
+      return { dayTime: Number(dayTime.toFixed(3)), nightAmt: Number(curNightAmt.toFixed(3)), fogColor: '#' + scene.fog.color.getHexString(), sunIntensity: Number(sunLight.intensity.toFixed(2)) };
+    },
+    getTimeOfDay: function () { return Number(dayTime.toFixed(3)); },
+    focusWaterfall: function (siteId) {
+      var s = waterfallsObj.sites.find(function (w) { return w.id === siteId; }) || waterfallsObj.sites[0];
+      if (!s) return null;
+      cam.tx = cam.goalTx = s.x + s.dirX * 7;
+      cam.tz = cam.goalTz = s.z + s.dirZ * 7;
+      cam.dist = cam.goalDist = 56;
+      cam.yaw = cam.goalYaw = Math.atan2(s.dirX, s.dirZ) + 0.14;
+      cam.pitch = cam.goalPitch = 0.28;
+      state.radialId = -1;
+      closeAllModals();
+      refreshLOD(true);
+      updateCamera(0.016);
+      waterfallsObj.update(clockT + 0.4, 0.04, curNightAmt);
+      cloudsObj.update(0, curCloudHex, curNightAmt, clockT);
+      renderer.render(scene, camera);
+      return s;
+    },
+    focusScenicView: function (kind) {
+      // Dramatic panoramic angle showing sculpted Alps + Danube river + pine forest + 3D grass/flowers + clouds + sky!
+      if (kind === 'alps_day' || kind === 'alps_sunset') {
+        var s = waterfallsObj.sites.find(function (w) { return w.id === 'alps'; }) || waterfallsObj.sites[0];
+        cam.tx = cam.goalTx = s.x + s.dirX * 16;
+        cam.tz = cam.goalTz = s.z + s.dirZ * 16;
+        cam.dist = cam.goalDist = 92;
+        cam.yaw = cam.goalYaw = Math.atan2(s.dirX, s.dirZ) + 0.42;
+        cam.pitch = cam.goalPitch = 0.24;
+        dayTime = kind === 'alps_sunset' ? 0.76 : 0.34;
+        dayPaused = true;
+        applyDayNight(0);
+        cloudsObj.update(0, curCloudHex, curNightAmt, clockT);
+        waterfallsObj.update(clockT + 0.3, 0.04, curNightAmt);
+        state.radialId = -1;
+        closeAllModals();
+        refreshLOD(true);
+        updateCamera(0.016);
+        renderer.render(scene, camera);
+        return this.getGraphicsStats();
+      }
+      return null;
+    },
+    spawnBridgeDemo: function (labelPart, camDist, camPitch, camYaw) {
+      var kw = labelPart || 'جسر البحر الأحمر';
+      var br = (continent.bridges || []).find(function (x) { return (x.label || '') === kw; })
+        || (continent.bridges || []).find(function (x) { return (x.label || '').indexOf(kw) >= 0; })
+        || continent.bridges[0];
+      var dx = br.x2 - br.x1, dz = br.z2 - br.z1, L = Math.max(1, Math.hypot(dx, dz));
+      function nearestCastle(tx, tz) {
+        var best = 0, bestD = 1e12;
+        for (var i = 0; i < TOTAL; i++) {
+          var d = Math.hypot(continent.x[i] - tx, continent.z[i] - tz);
+          if (d < bestD) { bestD = d; best = i; }
+        }
+        return best;
+      }
+      var c1 = nearestCastle(br.x1 - (dx / L) * 26, br.z1 - (dz / L) * 26);
+      var c2 = nearestCastle(br.x2 + (dx / L) * 26, br.z2 + (dz / L) * 26);
+      continent.owner[c1] = CG.OWNER_PLAYER;
+      continent.troops[c1] = Math.max(continent.troops[c1], 160);
+      continent.owner[c2] = CG.OWNER_CRIMSON;
+      continent.troops[c2] = 60;
+      state.selectedId = c1;
+      state.targetId = c2;
+      var ok = spawnArmy(c1, c2, 55, true, false);
+      var ar = state.armies[state.armies.length - 1];
+      if (ar) {
+        ar.elapsed = ar.duration * 0.50;
+        ar.progress = 0.50;
+      }
+      var mx = (br.x1 + br.x2) * 0.5, mz = (br.z1 + br.z2) * 0.5;
+      cam.tx = cam.goalTx = mx;
+      cam.tz = cam.goalTz = mz;
+      cam.dist = cam.goalDist = typeof camDist === 'number' ? camDist : 165;
+      cam.yaw = cam.goalYaw = typeof camYaw === 'number' ? camYaw : 0.28;
+      cam.pitch = cam.goalPitch = typeof camPitch === 'number' ? camPitch : 0.88;
+      state.radialId = -1;
+      closeAllModals();
+      stepSimulation(0.016);
+      refreshLOD(true); renderMinimap(); updateCamera(0.016); updateWorldOverlay(); updateRadialMenuPosition();
+      renderer.render(scene, camera);
+      var pObj = ar ? ar.pathObj : pathfinder.findPath(c1, c2);
+      var bridgePts = 0, waterOff = 0;
+      for (var k = 0; k < pObj.pts.length; k++) {
+        if (pObj.onBridge[k]) bridgePts++;
+        else if (continent.getHeight(pObj.pts[k][0], pObj.pts[k][1]) < -0.5) waterOff++;
+      }
+      return {
+        ok: ok, bridge: br.label, from: c1, to: c2,
+        pts: pObj.pts.length, bridgePts: bridgePts,
+        bridgesUsed: pObj.bridgesUsed, waterOffBridge: waterOff,
+        armyPos: ar ? { x: Number(ar.visual.group.position.x.toFixed(1)), y: Number(ar.visual.group.position.y.toFixed(2)), z: Number(ar.visual.group.position.z.toFixed(1)) } : null,
+      };
+    },
   };
 
   resetMatch(true);
+  if (Date.now() >= seasonState.endsAt) {
+    rolloverToNewSeason(true);
+  }
+  startIntro();
   requestAnimationFrame(animate);
 })();
