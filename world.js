@@ -1872,7 +1872,7 @@
         railL.position.set(-railX, 0.66, 0);
         var railR = railL.clone();
         railR.position.x = railX;
-        var capRailL = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.22, segLen + 0.55), isAtlantic ? mats.gold : mats.darkBase);
+        var capRailL = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.22, segLen + 0.55), mats.gold); // v4.4.0 gold cap rail on every bridge
         capRailL.position.set(-railX, isRiver ? 1.05 : 1.22, 0);
         var capRailR = capRailL.clone();
         capRailR.position.x = railX;
@@ -1883,6 +1883,12 @@
         var trimR = trimL.clone();
         trimR.position.x = deckW * 0.5 + 0.08;
         seg.add(trimL, trimR);
+        // v4.4.0: sunlit white crest strip riding each gold cap rail!
+        var crestL = new THREE.Mesh(new THREE.BoxGeometry(0.3, 0.1, segLen + 0.5), mats.sandstone);
+        crestL.position.set(-railX, (isRiver ? 1.05 : 1.22) + 0.15, 0);
+        var crestR = crestL.clone();
+        crestR.position.x = railX;
+        seg.add(crestL, crestR);
         bg.add(seg);
       }
 
@@ -1948,7 +1954,7 @@
       for (var ai = 0; ai < piers; ai++) {
         var af = ((ai + 0.5) / piers - 0.5) * len;
         var deckMid = Math.sin(((ai + 0.5) / piers) * Math.PI) * archLift;
-        var arch = new THREE.Mesh(archGeo, mats.stone);
+        var arch = new THREE.Mesh(archGeo, isRiver ? mats.sandstone : mats.gold); // v4.4.0 gilded sea arches
         arch.rotation.y = Math.PI * 0.5;
         arch.position.set(0, deckMid - archR - 0.25, af);
         bg.add(arch);
