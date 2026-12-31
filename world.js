@@ -1261,6 +1261,8 @@
       // v4.2.0: fourth back puff + bright sunlit highlight puff for a lush rounded canopy!
       var crownD = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.72, 1), crownMat, spots.length);
       var crownE = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.58, 1), crownMat, spots.length);
+      // v4.6.0: sixth soft low puff hugging the trunk so the canopy reads fuller & rounder!
+      var crownF = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.66, 1), crownMat, spots.length);
       trunk.castShadow = true; crownA.castShadow = true; crownB.castShadow = true;
       crownA.receiveShadow = true;
       shadowCasters.push(trunk, crownA, crownB);
@@ -1314,9 +1316,18 @@
         crownE.setMatrixAt(idx, dummy.matrix);
         col.offsetHSL(0.012, 0.05, 0.13);
         crownE.setColorAt(idx, col);
+
+        // v4.6.0: soft low puff filling the gap between trunk and crown (darker shade)!
+        dummy.rotation.set(0, p.r + 2.9, 0);
+        dummy.position.set(p.x + Math.cos(p.r + 2.9) * 0.42 * p.s, p.y + 1.78 * p.s, p.z + Math.sin(p.r + 2.9) * 0.42 * p.s);
+        dummy.scale.set(p.s * 0.92, p.s * 0.72, p.s * 0.92);
+        dummy.updateMatrix();
+        crownF.setMatrixAt(idx, dummy.matrix);
+        col.offsetHSL(-0.008, -0.03, -0.11);
+        crownF.setColorAt(idx, col);
       });
-      group.add(trunk, branch, crownA, crownB, crownC, crownD, crownE);
-      treeBatches.push({ count: spots.length, meshes: [trunk, branch, crownA, crownB, crownC, crownD, crownE], mult: 1 });
+      group.add(trunk, branch, crownA, crownB, crownC, crownD, crownE, crownF);
+      treeBatches.push({ count: spots.length, meshes: [trunk, branch, crownA, crownB, crownC, crownD, crownE, crownF], mult: 1 });
     }
 
     // Mediterranean Cypress Spires (elegant vertical accent in valleys & highlands!)
@@ -1369,9 +1380,9 @@
         shadowCasters.push(segMesh);
       }
       // One drooping arching frond: flattened tapered blade bent downward toward its tip!
-      var fGeo = new THREE.ConeGeometry(0.42, 1.9, 4);
-      fGeo.translate(0, 0.95, 0);
-      fGeo.scale(1.0, 1.0, 0.22);
+      var fGeo = new THREE.ConeGeometry(0.54, 1.95, 5);
+      fGeo.translate(0, 0.975, 0);
+      fGeo.scale(1.0, 1.0, 0.30);
       var bendPos = fGeo.attributes.position;
       for (var bv = 0; bv < bendPos.count; bv++) {
         var by = bendPos.getY(bv);
@@ -1381,16 +1392,28 @@
       fGeo.computeVertexNormals();
       // v4.2.0: golden date clusters hanging under the crown!
       var dateMat = new THREE.MeshToonMaterial({ color: '#ffffff', gradientMap: getToonRamp(3), emissive: '#7a4a08', emissiveIntensity: 0.25 });
-      var dates = new THREE.InstancedMesh(new THREE.SphereGeometry(0.30, 7, 6), dateMat, spots.length * 2);
+      // v4.6.0: chunky crown bulb where the fronds sprout + rings on the trunk for texture!
+      var crownBulb = new THREE.InstancedMesh(new THREE.SphereGeometry(0.42, 8, 7), segMat, spots.length);
+      crownBulb.castShadow = true;
+      shadowCasters.push(crownBulb);
+      group.add(crownBulb);
+      var dates = new THREE.InstancedMesh(new THREE.SphereGeometry(0.30, 7, 6), dateMat, spots.length * 3);
       dates.castShadow = true;
       shadowCasters.push(dates);
       group.add(dates);
       var frondMat = attachWindSway(new THREE.MeshToonMaterial({ color: '#ffffff', gradientMap: getToonRamp(3) }), windUniforms, 0.13, 2.0);
+      // v4.6.0: second frond layer — shorter, brighter sunlit fronds riding above the main crown!
+      var frondMat2 = attachWindSway(new THREE.MeshToonMaterial({ color: '#ffffff', gradientMap: getToonRamp(3) }), windUniforms, 0.15, 2.2);
       var FRONDS = 8;
+      var FRONDS2 = 5;
       var fronds = new THREE.InstancedMesh(fGeo, frondMat, spots.length * FRONDS);
       fronds.castShadow = true; fronds.receiveShadow = true;
       shadowCasters.push(fronds);
       group.add(fronds);
+      var fronds2 = new THREE.InstancedMesh(fGeo, frondMat2, spots.length * FRONDS2);
+      fronds2.castShadow = true; fronds2.receiveShadow = true;
+      shadowCasters.push(fronds2);
+      group.add(fronds2);
       var fi = 0;
       spots.forEach(function (p, idx) {
         var leanAng = p.r;
@@ -1416,6 +1439,20 @@
         }
         dummy.rotation.order = 'XYZ';
         var crownX = curX, crownY = curY + 0.08, crownZ = curZ;
+        // v4.6.0: crown bulb + trunk ring bands riding the lean!
+        dummy.position.set(crownX, crownY - 0.10 * p.s, crownZ);
+        dummy.scale.set(p.s * 1.15, p.s * 0.85, p.s * 1.15);
+        dummy.updateMatrix();
+        crownBulb.setMatrixAt(idx, dummy.matrix);
+        col.setScalar(0.92);
+        crownBulb.setColorAt(idx, col);
+        for (var rg = 0; rg < 3; rg++) {
+          var rgF = 0.30 + rg * 0.26;
+          dummy.position.set(p.x + leanX * segH * 3 * 0.62 * rgF * p.s, p.y - 0.06 + segH * 3 * 0.92 * rgF * p.s, p.z + leanZ * segH * 3 * 0.62 * rgF * p.s);
+          dummy.scale.set(p.s * (1.06 - rg * 0.10), p.s * 0.30, p.s * (1.06 - rg * 0.10));
+          dummy.updateMatrix();
+          segMeshes[rg].setColorAt(idx, col.setScalar(rg % 2 === 0 ? 0.78 : 1.0));
+        }
         for (var k = 0; k < FRONDS; k++) {
           var fa = p.r + (k / FRONDS) * Math.PI * 2 + (idx % 3) * 0.12;
           var tilt = 1.30 + (k % 2) * 0.28;
@@ -1425,25 +1462,40 @@
           dummy.scale.set(p.s * 0.95, p.s * (0.92 + (k % 3) * 0.13), p.s);
           dummy.updateMatrix();
           fronds.setMatrixAt(fi, dummy.matrix);
-          col.set(frondHex).offsetHSL((rand() - 0.5) * 0.05, (rand() - 0.5) * 0.09, (k % 2 === 0 ? 0.06 : -0.05));
+          // v4.6.0: two-tone fronds — upper fronds sunlit-bright, lower ones deeper shade!
+          col.set(frondHex).offsetHSL((rand() - 0.5) * 0.05, (rand() - 0.5) * 0.09, (k % 2 === 0 ? 0.07 : -0.08));
           fronds.setColorAt(fi, col);
           fi++;
         }
+        // v4.6.0: shorter brighter sunlit fronds layering above the main crown!
+        for (var k2 = 0; k2 < FRONDS2; k2++) {
+          var fa2 = p.r + (k2 / FRONDS2) * Math.PI * 2 + 0.35;
+          dummy.position.set(crownX, crownY + 0.16 * p.s, crownZ);
+          dummy.rotation.order = 'YXZ';
+          dummy.rotation.set(0.95 + (k2 % 2) * 0.18, fa2, 0);
+          dummy.scale.set(p.s * 0.90, p.s * 0.76, p.s * 0.90);
+          dummy.updateMatrix();
+          fronds2.setMatrixAt(idx * FRONDS2 + k2, dummy.matrix);
+          col.set(frondHex).offsetHSL((rand() - 0.5) * 0.04, 0.02, 0.12);
+          fronds2.setColorAt(idx * FRONDS2 + k2, col);
+        }
         dummy.rotation.order = 'XYZ';
-        // v4.2.0: two golden date bunches tucked beneath the fronds!
-        for (var dk = 0; dk < 2; dk++) {
-          var da = p.r + dk * 2.2 + 0.7;
+        // v4.2.0: two golden date bunches tucked beneath the fronds! (+ v4.6.0 third bunch)
+        for (var dk = 0; dk < 3; dk++) {
+          var da = p.r + dk * 2.1 + 0.7;
           dummy.position.set(crownX + Math.cos(da) * 0.55 * p.s, crownY - 0.42 * p.s, crownZ + Math.sin(da) * 0.55 * p.s);
           dummy.scale.set(p.s * 0.9, p.s * 1.35, p.s * 0.9);
           dummy.updateMatrix();
-          dates.setMatrixAt(idx * 2 + dk, dummy.matrix);
+          dates.setMatrixAt(idx * 3 + dk, dummy.matrix);
           col.set('#f2a51a').offsetHSL((rand() - 0.5) * 0.03, 0, (rand() - 0.5) * 0.1);
-          dates.setColorAt(idx * 2 + dk, col);
+          dates.setColorAt(idx * 3 + dk, col);
         }
       });
       treeBatches.push({ count: spots.length, meshes: segMeshes, mult: 1 });
-      treeBatches.push({ count: spots.length * 2, meshes: [dates], mult: 1 });
+      treeBatches.push({ count: spots.length, meshes: [crownBulb], mult: 1 });
+      treeBatches.push({ count: spots.length * 3, meshes: [dates], mult: 1 });
       treeBatches.push({ count: spots.length, meshes: [fronds], mult: FRONDS });
+      treeBatches.push({ count: spots.length, meshes: [fronds2], mult: FRONDS2 });
     }
 
     function buildTreeBatch(spots, crownHex, trunkHex, snowFrost) {
@@ -1485,11 +1537,11 @@
         else col.offsetHSL(0, 0, 0.06);
         cTop.setColorAt(idx, col);
 
-        // v4.2.0: slim tip tier crowning every pine!
+        // v4.2.0: slim tip tier crowning every pine! (+ v4.6.0 warmer sunlit tip)
         dummy.position.set(p.x, p.y + 4.42 * p.s, p.z);
         dummy.updateMatrix();
         cTip.setMatrixAt(idx, dummy.matrix);
-        col.offsetHSL(0.006, 0.02, 0.05);
+        col.offsetHSL(0.012, 0.05, 0.09);
         cTip.setColorAt(idx, col);
 
         // v4.2.0: crisp white snow cap resting on the tip of snowy pines!

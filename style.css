@@ -800,11 +800,11 @@ html, body {
   box-shadow: var(--panel-shadow), 0 0 16px rgba(245, 184, 46, 0.14);
 }
 .city-info { display: flex; flex-direction: column; line-height: 1.18; min-width: 0; }
-#city-name { font-size: 0.84rem; font-weight: 900; color: #fff3c7; }
-#city-type { font-size: 0.68rem; color: var(--text-dim); }
+#city-name { font-size: 0.78rem; font-weight: 900; color: #fff3c7; }
+#city-type { font-size: 0.62rem; color: var(--text-dim); }
 #city-rates {
   margin-top: 2px;
-  font-size: 0.68rem;
+  font-size: 0.60rem;
   font-weight: 800;
   color: #ffe38f;
   white-space: nowrap;
@@ -1054,12 +1054,12 @@ html, body {
   min-height: 24px;
 }
 .castle-info-card .stat-box strong {
-  font-size: 0.64rem;
+  font-size: 0.58rem;
   line-height: 1.1;
   white-space: nowrap;
 }
 .castle-info-card .stat-box span {
-  font-size: 0.53rem;
+  font-size: 0.48rem;
   line-height: 1.1;
   white-space: nowrap;
 }
@@ -1229,7 +1229,7 @@ html, body {
   font-size: 0.65rem;
 }
 .es-pill span { display: block; color: var(--text-dim); }
-.es-pill strong { display: block; font-size: 0.84rem; color: #ffe185; }
+.es-pill strong { display: block; font-size: 0.76rem; color: #ffe185; }
 
 .hero-stage {
   display: grid;

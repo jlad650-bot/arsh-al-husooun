@@ -283,9 +283,9 @@
     legR.rotation.z = -0.06;
     bodyGroup.add(legL, legR);
 
-    // Chunky Tapered Cartoon Torso
+    // Chunky Tapered Cartoon Torso — v4.6.0: broader shoulders read stronger!
     var torsoCore = addInk(new THREE.Mesh(
-      new THREE.CylinderGeometry(0.46, 0.35, 0.72, 18),
+      new THREE.CylinderGeometry(0.50, 0.36, 0.72, 18),
       tunicMat
     ), 1.08, 1.06, 1.08);
     torsoCore.position.y = 1.04;
@@ -306,6 +306,12 @@
     pouch.position.set(-0.39, 0.68, 0.14);
     pouch.rotation.z = 0.16;
     bodyGroup.add(pouch);
+
+    // v4.6.0: gleaming gold chest emblem on the tabard front!
+    var chestEmblem = addInk(new THREE.Mesh(new THREE.OctahedronGeometry(0.11, 0), goldMat), 1.18);
+    chestEmblem.scale.set(1, 1.3, 0.55);
+    chestEmblem.position.set(0, 1.08, 0.46);
+    bodyGroup.add(chestEmblem);
 
     // Bold Heraldic Royal Tabard Front + Back with Thick Gold Hem
     var tabard = addInk(new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.4, 0.085), tabardMat), 1.1, 1.08, 1.3);
@@ -358,6 +364,14 @@
       bodyGroup.add(cl);
     });
 
+    // v4.6.0: chunky gold shoulder pauldrons!
+    [-0.56, 0.56].forEach(function (sx) {
+      var pauldron = addInk(new THREE.Mesh(new THREE.SphereGeometry(0.24, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), goldMat), 1.1);
+      pauldron.scale.set(1.05, 0.9, 1.05);
+      pauldron.position.set(sx, 1.36, 0.02);
+      bodyGroup.add(pauldron);
+    });
+
     // Chunky Expressive Cartoon Arms, Oversized Gauntlets & Heroic Fists!
     var armRGroup = new THREE.Group();
     armRGroup.position.set(-0.58, 1.30, 0.02);
@@ -394,27 +408,27 @@
     neck.position.y = -0.37;
     headGroup.add(neck);
 
-    var headMesh = addInk(new THREE.Mesh(new THREE.SphereGeometry(0.495, 24, 20), skinMat), 1.065);
-    headMesh.scale.set(1.06, 0.99, 0.98);
+    var headMesh = addInk(new THREE.Mesh(new THREE.SphereGeometry(0.52, 24, 20), skinMat), 1.065);
+    headMesh.scale.set(1.08, 1.0, 0.99);
     headGroup.add(headMesh);
 
-    var noseTip = addInk(new THREE.Mesh(new THREE.SphereGeometry(0.072, 12, 10), skinShadeMat), 1.24);
+    var noseTip = addInk(new THREE.Mesh(new THREE.SphereGeometry(0.078, 12, 10), skinShadeMat), 1.24);
     noseTip.scale.set(1.0, 0.88, 1.15);
-    noseTip.position.set(0, -0.055, 0.485);
+    noseTip.position.set(0, -0.055, 0.505);
     headGroup.add(noseTip);
 
-    var earGeo = new THREE.SphereGeometry(0.115, 10, 8);
+    var earGeo = new THREE.SphereGeometry(0.12, 10, 8);
     var earL = addInk(new THREE.Mesh(earGeo, skinMat), 1.2);
-    earL.position.set(-0.50, -0.02, -0.02);
+    earL.position.set(-0.525, -0.02, -0.02);
     var earR = addInk(new THREE.Mesh(earGeo, skinMat), 1.2);
-    earR.position.set(0.50, -0.02, -0.02);
+    earR.position.set(0.525, -0.02, -0.02);
     headGroup.add(earL, earR);
 
     var eyeLashMat = new THREE.MeshBasicMaterial({ color: '#10182f' });
     var eyeWhiteMat = new THREE.MeshBasicMaterial({ color: '#ffffff' });
     var eyeIrisMat = new THREE.MeshBasicMaterial({ color: '#1d82ff' });
     var eyePupilMat = new THREE.MeshBasicMaterial({ color: '#0c1428' });
-    [-0.178, 0.178].forEach(function (ex) {
+    [-0.185, 0.185].forEach(function (ex) {
       var rimE = new THREE.Mesh(new THREE.SphereGeometry(0.125, 14, 12), eyeLashMat);
       rimE.scale.set(1.0, 1.18, 0.45);
       rimE.position.set(ex, 0.04, 0.422);
@@ -447,7 +461,7 @@
       headGroup.add(br);
     });
 
-    [-0.31, 0.31].forEach(function (cx) {
+    [-0.325, 0.325].forEach(function (cx) {
       var ch = new THREE.Mesh(new THREE.SphereGeometry(0.082, 10, 8), blushMat);
       ch.scale.set(1.24, 0.65, 0.35);
       ch.position.set(cx, -0.095, 0.405);
@@ -472,12 +486,12 @@
     stacheR.rotation.z = -0.25;
     headGroup.add(goatee, stacheL, stacheR);
 
-    var hairBack = addInk(new THREE.Mesh(new THREE.SphereGeometry(0.47, 16, 12), hairMat), 1.07);
+    var hairBack = addInk(new THREE.Mesh(new THREE.SphereGeometry(0.49, 16, 12), hairMat), 1.07);
     hairBack.position.set(0, 0.01, -0.12);
     var sideL = addInk(new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.26, 0.16), hairMat), 1.14);
-    sideL.position.set(-0.44, -0.02, 0.16);
+    sideL.position.set(-0.46, -0.02, 0.16);
     var sideR = addInk(new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.26, 0.16), hairMat), 1.14);
-    sideR.position.set(0.44, -0.02, 0.16);
+    sideR.position.set(0.46, -0.02, 0.16);
     headGroup.add(hairBack, sideL, sideR);
 
     var helmetSocket = new THREE.Group();
@@ -513,7 +527,7 @@
         : toonMat('#ffd23f');
 
       var dome = addInk(new THREE.Mesh(
-        new THREE.SphereGeometry(0.545, 22, 16, 0, Math.PI * 2, 0, Math.PI * 0.52),
+        new THREE.SphereGeometry(0.565, 22, 16, 0, Math.PI * 2, 0, Math.PI * 0.52),
         metal
       ), 1.07);
       dome.position.set(0, 0.11, -0.01);
