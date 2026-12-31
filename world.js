@@ -403,7 +403,16 @@
         '  // Lacy cartoon foam scallops hugging the shoreline!',
         '  float lace = sin(atan(vWorldPos.z - cameraPosition.z, vWorldPos.x - cameraPosition.x) * 24.0 + h * 60.0) * 0.5 + 0.5;',
         '  foamBand += smoothstep(0.355, 0.372, h) * (1.0 - smoothstep(0.385, 0.41, h)) * (0.35 + 0.65 * lace) * medFade * 0.55;',
+        '  // v4.5.0: rolling waves breaking on the beach — foam bands TRAVEL toward the shore!',
+        '  float wavePhase = h * 95.0 - uTime * 3.2 + w0 * 2.2;',
+        '  float break1 = smoothstep(0.62, 0.94, sin(wavePhase)) * smoothstep(0.30, 0.36, h) * (1.0 - smoothstep(0.40, 0.45, h));',
+        '  float break2 = smoothstep(0.70, 0.97, sin(wavePhase * 0.63 + 1.7)) * smoothstep(0.33, 0.375, h) * (1.0 - smoothstep(0.42, 0.47, h));',
+        '  float surf = (break1 * 0.85 + break2 * 0.65) * (0.35 + 0.65 * medFade);',
+        '  // curling white crest riding the front of each rolling wave!',
+        '  float crest = smoothstep(0.86, 1.0, sin(wavePhase + 0.9)) * smoothstep(0.32, 0.37, h) * (1.0 - smoothstep(0.39, 0.44, h)) * medFade;',
+        '  foamBand += surf * 0.8 + crest * 0.5;',
         '  col = mix(col, uFoamColor * mix(1.0, 0.62, uNightAmt), clamp(foamBand, 0.0, 0.97));',
+        '  col += vec3(1.0) * crest * 0.35 * (1.0 - uNightAmt * 0.5);',
         '  float distFade = clamp(length(vWorldPos.xz) / 4400.0, 0.0, 1.0);',
         '  col = mix(col, uFogColor, distFade * distFade * 0.72);',
         '  gl_FragColor = vec4(col, 1.0);',
@@ -456,30 +465,36 @@
         'varying vec3 vWorldPos;',
         'void main() {',
         '  float edge = abs(vUv.x - 0.5) * 2.0;',
-        '  float alpha = 1.0 - smoothstep(0.68, 1.0, edge);',
-        '  float flow1 = sin(vUv.y * 18.0 - uTime * 3.1 + sin(vUv.x * 9.0) * 1.6);',
-        '  float flow2 = cos(vUv.y * 34.0 - uTime * 4.4 - vUv.x * 13.0);',
-        '  float ripple = flow1 * 0.55 + flow2 * 0.45;',
-        '  vec3 nrm = normalize(vec3(ripple * 0.24, 1.0, flow2 * 0.20));',
+        '  float alpha = 1.0 - smoothstep(0.80, 1.0, edge);',
+        '  // v4.5.0: clearly MOVING water — fast downstream flow bands + cross ripples!',
+        '  float flow1 = sin(vUv.y * 22.0 - uTime * 5.2 + sin(vUv.x * 9.0) * 1.6);',
+        '  float flow2 = cos(vUv.y * 40.0 - uTime * 6.8 - vUv.x * 13.0);',
+        '  float flow3 = sin(vUv.y * 9.0 - uTime * 2.6 + vUv.x * 5.0);',
+        '  float ripple = flow1 * 0.5 + flow2 * 0.35 + flow3 * 0.35;',
+        '  vec3 nrm = normalize(vec3(ripple * 0.30, 1.0, flow2 * 0.24));',
         '  vec3 viewDir = normalize(cameraPosition - vWorldPos);',
         '  float fresnel = pow(1.0 - max(dot(nrm, viewDir), 0.0), 2.6);',
-        '  vec3 shallow = vec3(0.30, 0.92, 1.0);',
-        '  vec3 deep = vec3(0.05, 0.52, 0.94);',
-        '  vec3 col = mix(deep, shallow, step(0.42, edge + ripple * 0.14));',
+        '  // rich river blue: deep centre channel + bright turquoise banks (reads as WATER on sand!)',
+        '  vec3 shallow = vec3(0.16, 0.85, 1.0);',
+        '  vec3 deep = vec3(0.02, 0.42, 0.92);',
+        '  vec3 col = mix(deep, shallow, smoothstep(0.25, 0.75, edge + ripple * 0.18));',
+        '  // bright sunlit flow lanes racing downstream!',
+        '  float lane = smoothstep(0.35, 0.95, flow3) * (1.0 - edge * 0.6);',
+        '  col += vec3(0.45, 0.85, 1.0) * lane * 0.35;',
         '  // Bright cartoon sparkle streaks racing along the flow!',
-        '  float spark = smoothstep(0.86, 0.99, sin(vUv.y * 46.0 - uTime * 5.2 + sin(vUv.x * 21.0) * 2.0)) * (1.0 - edge * 0.55);',
-        '  col += uSunColor * spark * 0.55 * (1.0 - uNightAmt * 0.5);',
+        '  float spark = smoothstep(0.82, 0.99, sin(vUv.y * 52.0 - uTime * 7.5 + sin(vUv.x * 21.0) * 2.0)) * (1.0 - edge * 0.5);',
+        '  col += uSunColor * spark * 0.8 * (1.0 - uNightAmt * 0.5);',
         '  col *= mix(1.0, 0.42, uNightAmt);',
-        '  col = mix(col, uSkyRefl, step(0.5, fresnel) * 0.25);',
+        '  col = mix(col, uSkyRefl, step(0.5, fresnel) * 0.22);',
         '  vec3 halfV = normalize(normalize(uSunDir) + viewDir);',
-        '  float spec = smoothstep(0.52, 0.62, pow(max(dot(nrm, halfV), 0.0), 42.0));',
-        '  col += uSunColor * spec * 0.55;',
-        '  float foam = step(0.68, edge) * (0.65 + 0.35 * step(0.15, flow1));',
-        '  foam += step(0.78, ripple) * 0.45;',
+        '  float spec = smoothstep(0.5, 0.62, pow(max(dot(nrm, halfV), 0.0), 42.0));',
+        '  col += uSunColor * spec * 0.7;',
+        '  float foam = step(0.66, edge) * (0.7 + 0.3 * step(0.15, flow1));',
+        '  foam += step(0.72, ripple) * 0.55;',
         '  // Foam dashes drifting downstream near the banks!',
-        '  foam += smoothstep(0.62, 0.8, edge) * smoothstep(0.75, 0.95, sin(vUv.y * 30.0 - uTime * 4.0 + edge * 6.0)) * 0.5;',
-        '  col = mix(col, vec3(0.96, 1.0, 1.0) * mix(1.0, 0.62, uNightAmt), clamp(foam, 0.0, 0.95));',
-        '  gl_FragColor = vec4(col, alpha * 0.92);',
+        '  foam += smoothstep(0.58, 0.82, edge) * smoothstep(0.7, 0.95, sin(vUv.y * 36.0 - uTime * 6.0 + edge * 6.0)) * 0.6;',
+        '  col = mix(col, vec3(0.97, 1.0, 1.0) * mix(1.0, 0.62, uNightAmt), clamp(foam, 0.0, 0.96));',
+        '  gl_FragColor = vec4(col, alpha * 0.97);',
         '}',
       ].join('\n'),
     });
@@ -491,7 +506,7 @@
       var positions = [];
       var uvs = [];
       var indices = [];
-      var halfW = rv.w * 0.42;
+      var halfW = rv.w * 0.52; // v4.5.0 wider ribbon fills the channel
       var distAcc = 0;
       var vIdx = 0;
 
@@ -509,7 +524,7 @@
         var lx = p[0] + nx * halfW, lz = p[1] + nz * halfW;
         var rx = p[0] - nx * halfW, rz = p[1] - nz * halfW;
         var ch = continent.getHeight(p[0], p[1]);
-        var wy = Math.max(0.56, ch + 0.44);
+        var wy = Math.max(0.95, ch + 0.62); // v4.5.0 sits proudly above the bed
 
         positions.push(lx, wy, lz, rx, wy, rz);
         uvs.push(0, distAcc * 0.055, 1, distAcc * 0.055);
