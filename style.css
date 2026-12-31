@@ -1402,6 +1402,27 @@ html, body {
   border: 2px solid #161e36;
   box-shadow: 0 3px 0 #161e36;
 }
+/* v4.8.0: whole gear card is the tap target (buy / upgrade / equip on tap) */
+button.gear-item-row.gi-card {
+  width: 100%;
+  font-family: inherit;
+  text-align: right;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+}
+button.gear-item-row.gi-card:active { transform: translateY(1px); box-shadow: 0 2px 0 #161e36; }
+.gear-item-row .gi-hint { color: #ffd23f; font-size: 0.62rem; font-weight: 800; }
+.gear-item-row .gi-eq-badge {
+  flex: 0 0 auto;
+  font-size: 0.62rem;
+  font-weight: 900;
+  color: #dff2ff;
+  background: rgba(47,128,255,0.32);
+  border: 1.5px solid #7cc6ff;
+  border-radius: 999px;
+  padding: 3px 9px;
+  white-space: nowrap;
+}
 .gear-item-row .gi-lead { display: flex; align-items: center; gap: 7px; min-width: 0; flex: 1; }
 .gear-item-row .gi-ico {
   flex: 0 0 34px;

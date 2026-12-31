@@ -6,10 +6,10 @@
   'use strict';
 
   var RARITY = {
-    uncommon:  { key: 'uncommon',  label: 'غير شائع', color: '#34d399', bg: 'linear-gradient(155deg, rgba(16,185,129,0.34) 0%, rgba(8,47,36,0.92) 100%)', mult: 1.0 },
-    rare:      { key: 'rare',      label: 'نادر',     color: '#38bdf8', bg: 'linear-gradient(155deg, rgba(56,189,248,0.36) 0%, rgba(10,36,74,0.94) 100%)', mult: 1.45 },
-    epic:      { key: 'epic',      label: 'ملحمي',    color: '#c084fc', bg: 'linear-gradient(155deg, rgba(168,85,247,0.42) 0%, rgba(39,14,68,0.94) 100%)', mult: 2.0 },
-    legendary: { key: 'legendary', label: 'أسطوري',   color: '#fbbf24', bg: 'linear-gradient(155deg, rgba(251,191,36,0.44) 0%, rgba(69,36,6,0.95) 100%)', mult: 2.8 },
+    uncommon:  { key: 'uncommon',  label: 'غير شائع', color: '#34d399', bg: 'linear-gradient(155deg, rgba(16,185,129,0.34) 0%, rgba(8,47,36,0.92) 100%)', mult: 1.0, dropChance: 0.90 },
+    rare:      { key: 'rare',      label: 'نادر',     color: '#38bdf8', bg: 'linear-gradient(155deg, rgba(56,189,248,0.36) 0%, rgba(10,36,74,0.94) 100%)', mult: 1.45, dropChance: 0.60 },
+    epic:      { key: 'epic',      label: 'ملحمي',    color: '#c084fc', bg: 'linear-gradient(155deg, rgba(168,85,247,0.42) 0%, rgba(39,14,68,0.94) 100%)', mult: 2.0, dropChance: 0.30 },
+    legendary: { key: 'legendary', label: 'أسطوري',   color: '#fbbf24', bg: 'linear-gradient(155deg, rgba(251,191,36,0.44) 0%, rgba(69,36,6,0.95) 100%)', mult: 2.8, dropChance: 0.10 },
   };
 
   var SLOTS = [
@@ -25,35 +25,35 @@
   // v3.3.0: Harder progression requiring Upgrade Gems (جواهر التطوير) earned by capturing castles!
   var GEAR_CATALOG = [
     // Helmets
-    { id: 'h_iron',   slot: 'helmet',    name: 'خوذة الفارس',    rarity: 'uncommon',  atk: 2,  def: 6,  gen: 0,  spd: 1,  cost: 0,    gemCost: 0 },
-    { id: 'h_azure',  slot: 'helmet',    name: 'خوذة اللازورد',  rarity: 'rare',      atk: 4,  def: 11, gen: 2,  spd: 2,  cost: 1200, gemCost: 14 },
-    { id: 'h_royal',  slot: 'helmet',    name: 'تاج الأرجوان',   rarity: 'epic',      atk: 7,  def: 16, gen: 6,  spd: 4,  cost: 3500, gemCost: 34 },
-    { id: 'h_sun',    slot: 'helmet',    name: 'إكليل العرش',    rarity: 'legendary', atk: 12, def: 24, gen: 10, spd: 6,  cost: 9000, gemCost: 78 },
+    { id: 'h_iron',   slot: 'helmet',    name: 'خوذة الفارس',    rarity: 'uncommon',  atk: 0,  def: 9,  gen: 0,  spd: 0,  cost: 0,    gemCost: 0 },
+    { id: 'h_azure',  slot: 'helmet',    name: 'خوذة اللازورد',  rarity: 'rare',      atk: 0,  def: 16, gen: 0,  spd: 0,  cost: 1200, gemCost: 14 },
+    { id: 'h_royal',  slot: 'helmet',    name: 'تاج الأرجوان',   rarity: 'epic',      atk: 0,  def: 24, gen: 0,  spd: 0,  cost: 3500, gemCost: 34 },
+    { id: 'h_sun',    slot: 'helmet',    name: 'إكليل العرش',    rarity: 'legendary', atk: 0,  def: 36, gen: 0,  spd: 0,  cost: 9000, gemCost: 78 },
     // Armor
-    { id: 'a_chain',  slot: 'armor',     name: 'زرد الحديد',     rarity: 'uncommon',  atk: 1,  def: 7,  gen: 3,  spd: 0,  cost: 0,    gemCost: 0 },
-    { id: 'a_bastion',slot: 'armor',     name: 'درع الحصن',      rarity: 'rare',      atk: 3,  def: 13, gen: 6,  spd: 1,  cost: 1400, gemCost: 16 },
-    { id: 'a_storm',  slot: 'armor',     name: 'جوشن العاصفة',   rarity: 'epic',      atk: 6,  def: 18, gen: 10, spd: 4,  cost: 3800, gemCost: 38 },
-    { id: 'a_gold',   slot: 'armor',     name: 'درع الشمس',      rarity: 'legendary', atk: 10, def: 28, gen: 14, spd: 6,  cost: 9500, gemCost: 85 },
+    { id: 'a_chain',  slot: 'armor',     name: 'زرد الحديد',     rarity: 'uncommon',  atk: 0,  def: 10, gen: 0,  spd: 0,  cost: 0,    gemCost: 0 },
+    { id: 'a_bastion',slot: 'armor',     name: 'درع الحصن',      rarity: 'rare',      atk: 0,  def: 19, gen: 0,  spd: 0,  cost: 1400, gemCost: 16 },
+    { id: 'a_storm',  slot: 'armor',     name: 'جوشن العاصفة',   rarity: 'epic',      atk: 0,  def: 27, gen: 0,  spd: 0,  cost: 3800, gemCost: 38 },
+    { id: 'a_gold',   slot: 'armor',     name: 'درع الشمس',      rarity: 'legendary', atk: 0,  def: 40, gen: 0,  spd: 0,  cost: 9500, gemCost: 85 },
     // Weapons
-    { id: 'w_spear',  slot: 'weapon',    name: 'رمح الثغر',      rarity: 'uncommon',  atk: 7,  def: 0,  gen: 0,  spd: 2,  cost: 0,    gemCost: 0 },
-    { id: 'w_blade',  slot: 'weapon',    name: 'سيف الصقر',      rarity: 'rare',      atk: 13, def: 2,  gen: 0,  spd: 5,  cost: 1300, gemCost: 15 },
-    { id: 'w_halberd',slot: 'weapon',    name: 'تبر اللهب',      rarity: 'epic',      atk: 20, def: 4,  gen: 3,  spd: 7,  cost: 3900, gemCost: 40 },
-    { id: 'w_crown',  slot: 'weapon',    name: 'حسام المجد',     rarity: 'legendary', atk: 30, def: 6,  gen: 6,  spd: 10, cost: 9800, gemCost: 90 },
+    { id: 'w_spear',  slot: 'weapon',    name: 'رمح الثغر',      rarity: 'uncommon',  atk: 10, def: 0,  gen: 0,  spd: 0,  cost: 0,    gemCost: 0 },
+    { id: 'w_blade',  slot: 'weapon',    name: 'سيف الصقر',      rarity: 'rare',      atk: 18, def: 0,  gen: 0,  spd: 0,  cost: 1300, gemCost: 15 },
+    { id: 'w_halberd',slot: 'weapon',    name: 'تبر اللهب',      rarity: 'epic',      atk: 27, def: 0,  gen: 0,  spd: 0,  cost: 3900, gemCost: 40 },
+    { id: 'w_crown',  slot: 'weapon',    name: 'حسام المجد',     rarity: 'legendary', atk: 40, def: 0,  gen: 0,  spd: 0,  cost: 9800, gemCost: 90 },
     // Shields
-    { id: 's_oak',    slot: 'shield',    name: 'ترس السنديان',   rarity: 'uncommon',  atk: 0,  def: 8,  gen: 2,  spd: 0,  cost: 0,    gemCost: 0 },
-    { id: 's_tower',  slot: 'shield',    name: 'ترس البرج',      rarity: 'rare',      atk: 2,  def: 14, gen: 4,  spd: 1,  cost: 1250, gemCost: 14 },
-    { id: 's_aegis',  slot: 'shield',    name: 'مجن الزمرد',     rarity: 'epic',      atk: 4,  def: 21, gen: 7,  spd: 2,  cost: 3600, gemCost: 36 },
-    { id: 's_imperial',slot:'shield',    name: 'راية النصر',     rarity: 'legendary', atk: 8,  def: 30, gen: 10, spd: 5,  cost: 9200, gemCost: 82 },
+    { id: 's_oak',    slot: 'shield',    name: 'ترس السنديان',   rarity: 'uncommon',  atk: 0,  def: 11, gen: 0,  spd: 0,  cost: 0,    gemCost: 0 },
+    { id: 's_tower',  slot: 'shield',    name: 'ترس البرج',      rarity: 'rare',      atk: 0,  def: 20, gen: 0,  spd: 0,  cost: 1250, gemCost: 14 },
+    { id: 's_aegis',  slot: 'shield',    name: 'مجن الزمرد',     rarity: 'epic',      atk: 0,  def: 29, gen: 0,  spd: 0,  cost: 3600, gemCost: 36 },
+    { id: 's_imperial',slot:'shield',    name: 'راية النصر',     rarity: 'legendary', atk: 0,  def: 43, gen: 0,  spd: 0,  cost: 9200, gemCost: 82 },
     // Boots
-    { id: 'b_scout',  slot: 'boots',     name: 'حذاء الكشافة',   rarity: 'uncommon',  atk: 1,  def: 1,  gen: 0,  spd: 8,  cost: 0,    gemCost: 0 },
-    { id: 'b_wind',   slot: 'boots',     name: 'خف النسيم',      rarity: 'rare',      atk: 2,  def: 3,  gen: 2,  spd: 14, cost: 1100, gemCost: 12 },
-    { id: 'b_falcon', slot: 'boots',     name: 'مهاميز الصقر',   rarity: 'epic',      atk: 4,  def: 4,  gen: 4,  spd: 22, cost: 3400, gemCost: 32 },
-    { id: 'b_lightning',slot:'boots',    name: 'خطوة الشهاب',    rarity: 'legendary', atk: 8,  def: 6,  gen: 6,  spd: 32, cost: 8600, gemCost: 75 },
+    { id: 'b_scout',  slot: 'boots',     name: 'حذاء الكشافة',   rarity: 'uncommon',  atk: 0,  def: 0,  gen: 0,  spd: 12, cost: 0,    gemCost: 0 },
+    { id: 'b_wind',   slot: 'boots',     name: 'خف النسيم',      rarity: 'rare',      atk: 0,  def: 0,  gen: 0,  spd: 21, cost: 1100, gemCost: 12 },
+    { id: 'b_falcon', slot: 'boots',     name: 'مهاميز الصقر',   rarity: 'epic',      atk: 0,  def: 0,  gen: 0,  spd: 31, cost: 3400, gemCost: 32 },
+    { id: 'b_lightning',slot:'boots',    name: 'خطوة الشهاب',    rarity: 'legendary', atk: 0,  def: 0,  gen: 0,  spd: 45, cost: 8600, gemCost: 75 },
     // Accessories
-    { id: 'x_coin',   slot: 'accessory', name: 'خاتم الخزينة',   rarity: 'uncommon',  atk: 0,  def: 0,  gen: 8,  spd: 2,  cost: 0,    gemCost: 0 },
-    { id: 'x_seal',   slot: 'accessory', name: 'ختم الوالي',     rarity: 'rare',      atk: 2,  def: 3,  gen: 14, spd: 4,  cost: 1300, gemCost: 14 },
-    { id: 'x_amber',  slot: 'accessory', name: 'قلادة العنبر',   rarity: 'epic',      atk: 5,  def: 6,  gen: 22, spd: 6,  cost: 3700, gemCost: 36 },
-    { id: 'x_star',   slot: 'accessory', name: 'جوهرة القارة',   rarity: 'legendary', atk: 10, def: 10, gen: 34, spd: 12, cost: 10000,gemCost: 92 },
+    { id: 'x_coin',   slot: 'accessory', name: 'خاتم الخزينة',   rarity: 'uncommon',  atk: 0,  def: 0,  gen: 12, spd: 0,  cost: 0,    gemCost: 0 },
+    { id: 'x_seal',   slot: 'accessory', name: 'ختم الوالي',     rarity: 'rare',      atk: 0,  def: 0,  gen: 21, spd: 0,  cost: 1300, gemCost: 14 },
+    { id: 'x_amber',  slot: 'accessory', name: 'قلادة العنبر',   rarity: 'epic',      atk: 0,  def: 0,  gen: 31, spd: 0,  cost: 3700, gemCost: 36 },
+    { id: 'x_star',   slot: 'accessory', name: 'جوهرة القارة',   rarity: 'legendary', atk: 0,  def: 0,  gen: 45, spd: 0,  cost: 10000,gemCost: 92 },
   ];
 
   // 4 Quick-Switch Loadout Presets!
@@ -114,7 +114,11 @@
     return { gems: gems, gold: gold, maxed: false };
   }
 
-  var GEM_DROP_CHANCE = 0.40;
+  // v4.8.0: rarity acquisition — higher rarity = harder to find!
+  // uncommon 90% / rare 60% / epic 30% / legendary 10%. Roll the rarity tier first,
+  // then its chance gates the gem reward (amount still scales with castle type/level).
+  var RARITY_DROP_CHANCE = { uncommon: 0.90, rare: 0.60, epic: 0.30, legendary: 0.10 };
+  var GEM_DROP_CHANCE = 0.90; // legacy export: best-tier (uncommon) chance
 
   function gemsForCapture(castleType, prevOwner, castleLevel) {
     var isEnemy = prevOwner > 1; // owned by an AI kingdom
@@ -123,10 +127,24 @@
     return base + lvBonus;
   }
 
-  function rollCaptureGems(castleType, prevOwner, castleLevel, rng) {
+  function rollRarityTier(rng) {
     var r = typeof rng === 'function' ? rng() : Math.random();
-    if (r >= GEM_DROP_CHANCE) return 0;
+    if (r < 0.10) return 'legendary';
+    if (r < 0.10 + 0.30) return 'epic';
+    if (r < 0.10 + 0.30 + 0.60) return 'rare';
+    return 'uncommon';
+  }
+
+  function rollCaptureGems(castleType, prevOwner, castleLevel, rng) {
+    var tier = rollRarityTier(rng);
+    var chance = RARITY_DROP_CHANCE[tier] || 0.9;
+    var r2 = typeof rng === 'function' ? rng() : Math.random();
+    if (r2 >= chance) return 0;
     return gemsForCapture(castleType, prevOwner, castleLevel);
+  }
+
+  function rarityDropChance(rarityKey) {
+    return (RARITY[rarityKey] && RARITY[rarityKey].dropChance) || RARITY_DROP_CHANCE[rarityKey] || 0.9;
   }
 
   function computeBonuses(meta, baseUpgrades) {
@@ -607,6 +625,9 @@
     MAX_CASTLE_LEVEL: MAX_CASTLE_LEVEL,
     MAX_GEAR_LEVEL: MAX_GEAR_LEVEL,
     GEM_DROP_CHANCE: GEM_DROP_CHANCE,
+    RARITY_DROP_CHANCE: RARITY_DROP_CHANCE,
+    rollRarityTier: rollRarityTier,
+    rarityDropChance: rarityDropChance,
     gearUpgradeCost: gearUpgradeCost,
     gemsForCapture: gemsForCapture,
     rollCaptureGems: rollCaptureGems,

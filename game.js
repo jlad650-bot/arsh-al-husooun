@@ -2122,7 +2122,7 @@
     });
 
     var slObj = KS.SLOTS.find(function (s) { return s.key === state.activeGearSlot; });
-    document.getElementById('gear-drawer-title').textContent = 'قطع خانة ' + slObj.label + ' (جواهر التطوير 💎: فرصة 40% عند احتلال قلعة)';
+    document.getElementById('gear-drawer-title').textContent = 'قطع خانة ' + slObj.label + ' (جواهر التطوير 💎 عند احتلال قلعة: أخضر 90% • أزرق 60% • أرجواني 30% • برتقالي 10%)';
     var items = KS.GEAR_CATALOG.filter(function (g) { return g.slot === state.activeGearSlot; });
     var listEl = document.getElementById('gear-list');
     listEl.innerHTML = items.map(function (g) {
@@ -2130,33 +2130,36 @@
       var ownedLv = state.meta.ownedGear[g.id] || 0;
       var isEq = preset[g.slot] === g.id;
       var uc = KS.gearUpgradeCost(g, ownedLv || 1);
-      var btnHtml = !ownedLv
-        ? '<button class="gi-action-btn" data-act="buy" data-id="' + g.id + '">فتح ' + g.gemCost + '💎 + ' + KS.formatCompact(g.cost, true) + '🪙</button>'
+      // v4.8.0: NO side button — tapping the card itself buys/upgrades/equips!
+      var dropPct = Math.round((KS.rarityDropChance ? KS.rarityDropChance(g.rarity) : 0.9) * 100);
+      var hintHtml = !ownedLv
+        ? 'اضغط للفتح: ' + g.gemCost + '💎 + ' + KS.formatCompact(g.cost, true) + '🪙 • فرصة الحصول ' + dropPct + '%'
         : isEq
         ? (uc.maxed
-          ? '<button class="gi-action-btn equipped" disabled>أقصى م' + KS.MAX_GEAR_LEVEL + '</button>'
-          : '<button class="gi-action-btn" data-act="upg" data-id="' + g.id + '">تطوير ' + uc.gems + '💎 + ' + KS.formatCompact(uc.gold, true) + '🪙</button>')
-        : '<button class="gi-action-btn equipped" data-act="eq" data-id="' + g.id + '">ارتداء</button>';
+          ? 'مجهّز • أقصى مستوى م' + KS.MAX_GEAR_LEVEL
+          : 'اضغط للتطوير: ' + uc.gems + '💎 + ' + KS.formatCompact(uc.gold, true) + '🪙 • فرصة الحصول ' + dropPct + '%')
+        : 'اضغط للارتداء • فرصة الحصول ' + dropPct + '%';
       var stats = [];
       if (g.atk) stats.push('هجوم +' + g.atk);
       if (g.def) stats.push('دفاع +' + g.def);
       if (g.gen) stats.push('إنتاج +' + g.gen);
       if (g.spd) stats.push('سرعة +' + g.spd);
       var itemAccent = g.rarity === 'legendary' ? '#fff08a' : g.rarity === 'epic' ? '#e3b8ff' : g.rarity === 'rare' ? '#9be8ff' : '#a8f8c4';
-      return '<div class="gear-item-row" style="border-color:' + rar.color + '">' +
-        '<div class="gi-lead">' +
+      return '<button type="button" class="gear-item-row gi-card" data-act="' + (!ownedLv ? 'buy' : isEq ? 'upg' : 'eq') + '" data-id="' + g.id + '" style="border-color:' + rar.color + '" aria-label="' + g.name + '">' +
+        '<span class="gi-lead">' +
           '<span class="gi-ico" style="background:' + rar.bg + ';border-color:' + rar.color + '">' + gearSvg(g.slot, rar.color, itemAccent) + '</span>' +
-          '<div class="gi-meta"><strong>' + g.name + ' <small style="color:' + rar.color + '">(' + rar.label + ')</small></strong><span>' + stats.join(' • ') + (ownedLv ? ' • م' + ownedLv : '') + '</span></div>' +
-        '</div>' +
-        btnHtml + '</div>';
+          '<span class="gi-meta"><strong>' + g.name + ' <small style="color:' + rar.color + '">(' + rar.label + ')</small></strong><span>' + stats.join(' • ') + (ownedLv ? ' • م' + ownedLv : '') + '</span><span class="gi-hint">' + hintHtml + '</span></span>' +
+        '</span>' +
+        (isEq ? '<span class="gi-eq-badge">مجهّز</span>' : '') +
+        '</button>';
     }).join('');
-    listEl.querySelectorAll('button').forEach(function (btn) {
+    listEl.querySelectorAll('.gi-card').forEach(function (btn) {
       btn.addEventListener('click', function () {
         var gid = btn.dataset.id;
         var g = KS.gearById(gid);
         var act = btn.dataset.act;
         if (act === 'buy') {
-          if (state.gems < g.gemCost) { audio.error(); showToast('تحتاج ' + g.gemCost + ' جوهرة تطوير (فرصة 40% عند احتلال القلاع)'); return; }
+          if (state.gems < g.gemCost) { audio.error(); showToast('تحتاج ' + g.gemCost + ' جوهرة تطوير 💎 (تُجمع من احتلال القلاع حسب الندرة: أخضر 90% • أزرق 60% • أرجواني 30% • برتقالي 10%)'); return; }
           if (state.gold < g.cost) { audio.error(); showToast('الذهب غير كافٍ (' + KS.formatCompact(g.cost, true) + ')'); return; }
           state.gems -= g.gemCost;
           state.gold -= g.cost;
@@ -2176,7 +2179,7 @@
           var lv = state.meta.ownedGear[gid] || 1;
           var uc = KS.gearUpgradeCost(g, lv);
           if (uc.maxed) return;
-          if (state.gems < uc.gems) { audio.error(); showToast('تحتاج ' + uc.gems + ' جوهرة تطوير (فرصة 40% عند احتلال القلاع)'); return; }
+          if (state.gems < uc.gems) { audio.error(); showToast('تحتاج ' + uc.gems + ' جوهرة تطوير 💎 (تُجمع من احتلال القلاع حسب الندرة: أخضر 90% • أزرق 60% • أرجواني 30% • برتقالي 10%)'); return; }
           if (state.gold < uc.gold) { audio.error(); showToast('الذهب غير كافٍ (' + KS.formatCompact(uc.gold, true) + ')'); return; }
           state.gems -= uc.gems;
           state.gold -= uc.gold;
@@ -4039,6 +4042,7 @@
       return { dangerTimer: state.dangerTimer, dangerMsg: state.dangerMsg, activeArmies: state.armies.length };
     },
     getGems: function () { return state.gems; },
+    addGold: function (n) { state.gold += Number(n) || 0; updateHUD(); if (!equipmentOverlay.classList.contains('hidden')) renderEquipmentModal(); return state.gold; },
     addGems: function (n) { state.gems += Number(n) || 0; updateHUD(); if (!equipmentOverlay.classList.contains('hidden')) renderEquipmentModal(); return state.gems; },
     getEquipmentState: function () {
       var g = KS.gearById('w_blade');
