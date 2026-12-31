@@ -1574,8 +1574,9 @@
 
   /* ---- Baked High-Contrast Real-World Atlas Texture (Continents, Seas, Winding Rivers & Peaks) ---- */
   function createContinentAlbedoTexture(continent, factionColors) {
-    var resW = 2048;
-    var resH = 1228;
+    // v4.1.0: crisper 3072px baked terrain (was 2048) so close-ups stay rich!
+    var resW = 3072;
+    var resH = 1843;
     var canvas = document.createElement('canvas');
     canvas.width = resW;
     canvas.height = resH;
@@ -1583,8 +1584,8 @@
     var img = ctx.createImageData(resW, resH);
     var data = img.data;
 
-    var hW = 1024;
-    var hH = 614;
+    var hW = 1536;
+    var hH = 922;
     var hLo = new Float32Array(hW * hH);
     for (var hy = 0; hy < hH; hy++) {
       var wzL = ((hy / (hH - 1)) - 0.5) * WORLD_D;
@@ -1630,8 +1631,8 @@
         var invLen = 1.0 / Math.sqrt(dx * dx + 1.0 + dz * dz);
         var nx = dx * invLen, ny = invLen, nz = dz * invLen;
         var shade = Math.max(0.44, Math.min(1.34, nx * lx + ny * ly + nz * lz));
-        var grain = (noise2(wx * 0.055, wz * 0.055) - 0.5) * 18 + (noise2(wx * 0.17, wz * 0.17) - 0.5) * 14;
-        var micro = (noise2(wx * 0.34 + 1.7, wz * 0.34 - 2.3) - 0.5) * 8;
+        var grain = (noise2(wx * 0.082, wz * 0.082) - 0.5) * 26 + (noise2(wx * 0.26, wz * 0.26) - 0.5) * 16;
+        var micro = (noise2(wx * 0.52 + 1.7, wz * 0.52 - 2.3) - 0.5) * 10;
 
         var r = 5, g = 34, b = 66;
         if (h < -0.5) {
@@ -1710,11 +1711,11 @@
             var dune = Math.pow(0.5 + 0.5 * Math.sin(dunePhase), 1.35);
             var ripple = 0.5 + 0.5 * Math.sin(dunePhase * 3.8 + noise2(wx * 0.06, wz * 0.06) * 2.2);
             var ridge = noise2(wx * 0.022 + 3.0, wz * 0.028);
-            // Crisp bright cartoon peach-gold stylized sand dunes!
-            var duneBand = Math.round(dune * 2.5) / 2.5;
-            r = r * (1 - desertW) + (238 + duneBand * 16 + ripple * 4) * desertW;
-            g = g * (1 - desertW) + (186 + duneBand * 24 + ripple * 4) * desertW;
-            b = b * (1 - desertW) + (98 + duneBand * 16 + ridge * 8) * desertW;
+            // Rich golden-sand cartoon dunes: warm shadow troughs -> bright sunlit crests!
+            var duneBand = Math.round(dune * 3) / 3;
+            r = r * (1 - desertW) + (216 + duneBand * 34 + ripple * 6) * desertW;
+            g = g * (1 - desertW) + (164 + duneBand * 38 + ripple * 6) * desertW;
+            b = b * (1 - desertW) + (84 + duneBand * 24 + ridge * 10) * desertW;
           }
           // Clean scattered white-blue snow patches around foothills & cooler latitudes
           var snowPatch = (1 - desertW) * smoothstep(0.62, 0.80, fbm(wx * 0.022 - 4.1, wz * 0.022 + 2.8, 2))
@@ -1732,9 +1733,9 @@
           }
           if (slope > 0.13 && snowW < 0.5) {
             var rk = smoothstep(0.13, 0.32, slope);
-            r = r * (1 - rk) + 136 * rk;
-            g = g * (1 - rk) + 148 * rk;
-            b = b * (1 - rk) + 176 * rk;
+            r = r * (1 - rk) + 150 * rk;
+            g = g * (1 - rk) + 132 * rk;
+            b = b * (1 - rk) + 104 * rk;
           }
           if (h < 2.0) {
             var cMix = 1.0 - smoothstep(1.05, 2.0, h);
@@ -1745,8 +1746,8 @@
         }
 
         var pi = idx * 4;
-        // Crisp subtle 3-band cartoon cel shade step!
-        var celShade = shade > 1.04 ? 1.1 : (shade > 0.86 ? 1.0 : 0.82);
+        // Crisp 5-band cartoon cel shade steps for richer baked relief!
+        var celShade = shade > 1.16 ? 1.12 : (shade > 1.02 ? 1.04 : (shade > 0.9 ? 1.0 : (shade > 0.74 ? 0.9 : 0.8)));
         data[pi] = Math.max(0, Math.min(255, Math.round(r * celShade)));
         data[pi + 1] = Math.max(0, Math.min(255, Math.round(g * celShade)));
         data[pi + 2] = Math.max(0, Math.min(255, Math.round(b * celShade)));

@@ -148,14 +148,14 @@
     camera.lookAt(0, 1.28, 0);
 
     // Punchy bright cartoon 3-light rig for razor-sharp stepped shadow bands!
-    var hemi = new THREE.HemisphereLight('#f0f8ff', '#4b6aa8', 0.48);
+    var hemi = new THREE.HemisphereLight('#f0f8ff', '#4b6aa8', 0.62);
     scene.add(hemi);
 
-    var key = new THREE.DirectionalLight('#fff8dc', 0.68);
+    var key = new THREE.DirectionalLight('#fff8dc', 0.95);
     key.position.set(3.4, 5.2, 4.8);
     scene.add(key);
 
-    var rim = new THREE.DirectionalLight('#7cc8ff', 0.24);
+    var rim = new THREE.DirectionalLight('#7cc8ff', 0.40);
     rim.position.set(-3.2, 3.0, -3.6);
     scene.add(rim);
 

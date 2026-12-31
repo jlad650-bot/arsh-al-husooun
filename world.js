@@ -216,6 +216,8 @@
 
     var mat = new THREE.MeshToonMaterial({
       map: albedoTex,
+      bumpMap: detailBumpTex || null,
+      bumpScale: 0.35,
       gradientMap: getToonRamp(3),
     });
 
@@ -1254,57 +1256,79 @@
       treeBatches.push({ count: spots.length, meshes: [trunk, spire], mult: 1 });
     }
 
-    // Authentic Desert & Oasis Date Palm Batch (slender curved trunk + radiating fanned swaying fronds!)
+    // Authentic Desert & Oasis Date Palm Batch (chunky curved segmented trunk + drooping arching fronds!)
     function buildPalmBatch(spots, frondHex, trunkHex) {
       if (!spots.length) return;
-      var tLow = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.18, 0.30, 1.85, 6), new THREE.MeshToonMaterial({ color: trunkHex, gradientMap: getToonRamp(3) }), spots.length);
-      var tTop = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.13, 0.18, 1.95, 6), new THREE.MeshToonMaterial({ color: trunkHex, gradientMap: getToonRamp(3) }), spots.length);
-      var fGeo = new THREE.ConeGeometry(0.42, 2.15, 4);
-      fGeo.translate(0, 1.02, 0);
-      fGeo.scale(1.0, 1.0, 0.20);
-      var frondMat = attachWindSway(new THREE.MeshToonMaterial({ color: '#ffffff', gradientMap: getToonRamp(3) }), windUniforms, 0.16, 2.15);
-      var FRONDS = 7;
+      var segMat = new THREE.MeshToonMaterial({ color: trunkHex, gradientMap: getToonRamp(3) });
+      var SEGS = 3;
+      var segMeshes = [];
+      for (var sg = 0; sg < SEGS; sg++) {
+        var segGeo = new THREE.CylinderGeometry(0.30 - sg * 0.055, 0.37 - sg * 0.055, 1.28, 7);
+        segGeo.translate(0, 0.64, 0);
+        var segMesh = new THREE.InstancedMesh(segGeo, segMat, spots.length);
+        segMesh.castShadow = true; segMesh.receiveShadow = true;
+        segMeshes.push(segMesh);
+        group.add(segMesh);
+        shadowCasters.push(segMesh);
+      }
+      // One drooping arching frond: flattened tapered blade bent downward toward its tip!
+      var fGeo = new THREE.ConeGeometry(0.42, 1.9, 4);
+      fGeo.translate(0, 0.95, 0);
+      fGeo.scale(1.0, 1.0, 0.22);
+      var bendPos = fGeo.attributes.position;
+      for (var bv = 0; bv < bendPos.count; bv++) {
+        var by = bendPos.getY(bv);
+        var bt = Math.max(0, Math.min(1, by / 1.9));
+        bendPos.setZ(bv, bendPos.getZ(bv) + bt * bt * 1.15);
+      }
+      fGeo.computeVertexNormals();
+      var frondMat = attachWindSway(new THREE.MeshToonMaterial({ color: '#ffffff', gradientMap: getToonRamp(3) }), windUniforms, 0.13, 2.0);
+      var FRONDS = 8;
       var fronds = new THREE.InstancedMesh(fGeo, frondMat, spots.length * FRONDS);
-      tLow.castShadow = true; tTop.castShadow = true; fronds.castShadow = true;
-      shadowCasters.push(tLow, tTop, fronds);
+      fronds.castShadow = true; fronds.receiveShadow = true;
+      shadowCasters.push(fronds);
+      group.add(fronds);
       var fi = 0;
       spots.forEach(function (p, idx) {
         var leanAng = p.r;
-        var leanX = Math.cos(leanAng) * 0.36 * p.s;
-        var leanZ = Math.sin(leanAng) * 0.36 * p.s;
-
-        dummy.position.set(p.x + leanX * 0.28, p.y + 0.88 * p.s, p.z + leanZ * 0.28);
-        dummy.rotation.set(leanZ * 0.18, p.r, -leanX * 0.18);
-        dummy.scale.setScalar(p.s);
-        dummy.updateMatrix();
-        tLow.setMatrixAt(idx, dummy.matrix);
-
-        dummy.position.set(p.x + leanX * 0.85, p.y + 2.62 * p.s, p.z + leanZ * 0.85);
-        dummy.rotation.set(leanZ * 0.28, p.r, -leanX * 0.28);
-        dummy.scale.setScalar(p.s);
-        dummy.updateMatrix();
-        tTop.setMatrixAt(idx, dummy.matrix);
-
-        var crownX = p.x + leanX * 1.18;
-        var crownY = p.y + 3.45 * p.s;
-        var crownZ = p.z + leanZ * 1.18;
+        var leanAmt = 0.16 + ((idx * 37) % 100) / 100 * 0.22;
+        var leanX = Math.cos(leanAng) * leanAmt;
+        var leanZ = Math.sin(leanAng) * leanAmt;
+        var segH = 1.28;
+        var curX = p.x, curZ = p.z, curY = p.y - 0.06;
+        for (var sg2 = 0; sg2 < SEGS; sg2++) {
+          dummy.position.set(curX, curY, curZ);
+          dummy.rotation.order = 'YXZ';
+          dummy.rotation.set(leanZ * sg2 * 0.55, p.r + sg2 * 0.35, -leanX * sg2 * 0.55);
+          dummy.scale.setScalar(p.s);
+          dummy.updateMatrix();
+          segMeshes[sg2].setMatrixAt(idx, dummy.matrix);
+          col.setScalar(sg2 % 2 === 0 ? 1.0 : 0.82);
+          segMeshes[sg2].setColorAt(idx, col);
+          var topOff = new THREE.Vector3(leanX * segH * (sg2 + 1) * 0.62, segH * (sg2 + 1) * 0.92, leanZ * segH * (sg2 + 1) * 0.62);
+          topOff.applyAxisAngle(new THREE.Vector3(0, 1, 0), p.r + sg2 * 0.35);
+          curX = p.x + topOff.x * p.s;
+          curZ = p.z + topOff.z * p.s;
+          curY = p.y - 0.06 + topOff.y * p.s;
+        }
+        dummy.rotation.order = 'XYZ';
+        var crownX = curX, crownY = curY + 0.08, crownZ = curZ;
         for (var k = 0; k < FRONDS; k++) {
-          var fa = p.r + (k / FRONDS) * Math.PI * 2;
-          var tilt = 1.02 + (k % 2) * 0.24;
+          var fa = p.r + (k / FRONDS) * Math.PI * 2 + (idx % 3) * 0.12;
+          var tilt = 1.30 + (k % 2) * 0.28;
           dummy.position.set(crownX, crownY, crownZ);
           dummy.rotation.order = 'YXZ';
           dummy.rotation.set(tilt, fa, 0);
-          dummy.scale.set(p.s * 0.92, p.s * (0.95 + (k % 2) * 0.14), p.s);
+          dummy.scale.set(p.s * 0.95, p.s * (0.92 + (k % 3) * 0.13), p.s);
           dummy.updateMatrix();
           fronds.setMatrixAt(fi, dummy.matrix);
-          col.set(frondHex).offsetHSL((rand() - 0.5) * 0.04, (rand() - 0.5) * 0.08, (k % 2 === 0 ? 0.05 : -0.04));
+          col.set(frondHex).offsetHSL((rand() - 0.5) * 0.05, (rand() - 0.5) * 0.09, (k % 2 === 0 ? 0.06 : -0.05));
           fronds.setColorAt(fi, col);
           fi++;
         }
         dummy.rotation.order = 'XYZ';
       });
-      group.add(tLow, tTop, fronds);
-      treeBatches.push({ count: spots.length, meshes: [tLow, tTop], mult: 1 });
+      treeBatches.push({ count: spots.length, meshes: segMeshes, mult: 1 });
       treeBatches.push({ count: spots.length, meshes: [fronds], mult: FRONDS });
     }
 
@@ -1353,7 +1377,7 @@
     buildOakBatch(oakSpots, '#58d640', '#966238');
     buildCypressBatch(cypressSpots, '#21a862', '#7a4d2c');
     buildTreeBatch(snowPineSpots, '#36b5a5', '#735036', true);
-    buildPalmBatch(palmSpots, '#52d645', '#b57b42');
+    buildPalmBatch(palmSpots, '#3fae3f', '#b57b42');
 
     // 3D Swaying Grass Tufts (density scaled live by Low / Medium / High / Ultra!)
     var grassMesh = null;
@@ -1367,9 +1391,9 @@
         dummy.scale.set(p.s, p.s * (0.8 + rand() * 0.5), p.s);
         dummy.updateMatrix();
         grassMesh.setMatrixAt(idx, dummy.matrix);
-        if (p.b === 1) col.set('#8f9b42').offsetHSL((rand() - 0.5) * 0.05, 0, (rand() - 0.5) * 0.1);
-        else if (p.b === 2) col.set('#4c7c32').offsetHSL((rand() - 0.5) * 0.05, 0, (rand() - 0.5) * 0.1);
-        else col.set('#3d8b35').offsetHSL((rand() - 0.5) * 0.06, (rand() - 0.5) * 0.08, (rand() - 0.5) * 0.11);
+        if (p.b === 1) col.set('#c2a15a').offsetHSL((rand() - 0.5) * 0.04, 0, (rand() - 0.5) * 0.1);
+        else if (p.b === 2) col.set('#5d8a3c').offsetHSL((rand() - 0.5) * 0.05, 0, (rand() - 0.5) * 0.1);
+        else col.set('#4da33a').offsetHSL((rand() - 0.5) * 0.06, (rand() - 0.5) * 0.08, (rand() - 0.5) * 0.11);
         grassMesh.setColorAt(idx, col);
       });
       group.add(grassMesh);
@@ -1447,23 +1471,25 @@
         dummy.scale.set(p.s * 1.25, p.s * 0.65, p.s * 1.15);
         dummy.updateMatrix();
         shrubs.setMatrixAt(idx, dummy.matrix);
-        col.set('#32ba42').offsetHSL((rand() - 0.5) * 0.06, 0, (rand() - 0.5) * 0.08);
+        col.set('#2f9e3e').offsetHSL((rand() - 0.5) * 0.06, 0, (rand() - 0.5) * 0.08);
         shrubs.setColorAt(idx, col);
       });
       group.add(shrubs);
     }
 
     if (rockSpots.length) {
-      var rockMat = new THREE.MeshToonMaterial({ color: '#a5b8d0', gradientMap: getToonRamp(3) });
-      var rocks = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1.18, 1), rockMat, rockSpots.length);
+      var rockMat = new THREE.MeshToonMaterial({ color: '#ffffff', gradientMap: getToonRamp(3) });
+      var rocks = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1.22, 0), rockMat, rockSpots.length);
       rocks.castShadow = true; rocks.receiveShadow = true;
       shadowCasters.push(rocks);
       rockSpots.forEach(function (p, idx) {
         dummy.position.set(p.x, p.y + 0.25, p.z);
         dummy.rotation.set(p.r * 0.5, p.r, p.r * 0.3);
-        dummy.scale.set(p.s * 1.2, p.s * 0.72, p.s);
+        dummy.scale.set(p.s * 1.25, p.s * 0.6, p.s * 1.05);
         dummy.updateMatrix();
         rocks.setMatrixAt(idx, dummy.matrix);
+        col.set('#b3a58f').offsetHSL((rand() - 0.5) * 0.03, (rand() - 0.5) * 0.06, (rand() - 0.5) * 0.14);
+        rocks.setColorAt(idx, col);
       });
       group.add(rocks);
     }
@@ -1545,16 +1571,22 @@
     var mats = {
       stone: new THREE.MeshToonMaterial({
         map: texPack.stone.map,
+        bumpMap: texPack.stone.bumpMap,
+        bumpScale: 0.55,
         color: '#f2f5ff',
         gradientMap: getToonRamp(3),
       }),
       sandstone: new THREE.MeshToonMaterial({
         map: texPack.sandstone.map,
+        bumpMap: texPack.sandstone.bumpMap,
+        bumpScale: 0.55,
         color: '#ffe4b3',
         gradientMap: getToonRamp(3),
       }),
       slate: new THREE.MeshToonMaterial({
         map: texPack.slate.map,
+        bumpMap: texPack.slate.bumpMap,
+        bumpScale: 0.55,
         color: '#cad6f0',
         gradientMap: getToonRamp(3),
       }),
@@ -1602,6 +1634,8 @@
         primary: new THREE.MeshToonMaterial({ color: f.color, gradientMap: getToonRamp(4) }),
         roof: new THREE.MeshToonMaterial({
           map: roofTex.map,
+          bumpMap: roofTex.bumpMap,
+          bumpScale: 0.5,
           gradientMap: getToonRamp(4),
         }),
         banner: new THREE.MeshToonMaterial({
@@ -1624,15 +1658,15 @@
       royal: { stone: mats.stone, roof: mats.factions[1].roof },
       desert: {
         stone: mats.sandstone,
-        roof: new THREE.MeshToonMaterial({ map: global.TextureFactory.createRoofTextures('#f2a51a', '#7c4e08').map, gradientMap: getToonRamp(4) }),
+        roof: new THREE.MeshToonMaterial({ map: global.TextureFactory.createRoofTextures('#f2a51a', '#7c4e08').map, bumpMap: global.TextureFactory.createRoofTextures('#f2a51a', '#7c4e08').bumpMap, bumpScale: 0.5, gradientMap: getToonRamp(4) }),
       },
       obsidian: {
         stone: mats.obsidian,
-        roof: new THREE.MeshToonMaterial({ map: global.TextureFactory.createRoofTextures('#884ce6', '#33156b').map, gradientMap: getToonRamp(4) }),
+        roof: new THREE.MeshToonMaterial({ map: global.TextureFactory.createRoofTextures('#884ce6', '#33156b').map, bumpMap: global.TextureFactory.createRoofTextures('#884ce6', '#33156b').bumpMap, bumpScale: 0.5, gradientMap: getToonRamp(4) }),
       },
       emerald: {
         stone: mats.emeraldStone,
-        roof: new THREE.MeshToonMaterial({ map: global.TextureFactory.createRoofTextures('#19b879', '#095939').map, gradientMap: getToonRamp(4) }),
+        roof: new THREE.MeshToonMaterial({ map: global.TextureFactory.createRoofTextures('#19b879', '#095939').map, bumpMap: global.TextureFactory.createRoofTextures('#19b879', '#095939').bumpMap, bumpScale: 0.5, gradientMap: getToonRamp(4) }),
       },
     };
 
@@ -1782,8 +1816,29 @@
   /* ---- Build Single 10,000-Instance Far Strategic Castle Layer ---- */
   function createFarCastleInstancedLayer(continent, factionHexById) {
     // Sculpted stepped bastion tower (recognizable fortress silhouette even at 10,000 scale!)
-    var geo = new THREE.CylinderGeometry(0.66, 0.96, 1.38, 6);
-    geo.translate(0, 0.68, 0);
+    // v4.1.0: merged bastion body + conical roof so distant castles read as fortresses!
+    var bodyGeo = new THREE.CylinderGeometry(0.62, 0.98, 1.15, 6);
+    bodyGeo.translate(0, 0.58, 0);
+    var roofGeo = new THREE.ConeGeometry(0.80, 0.66, 6);
+    roofGeo.translate(0, 1.48, 0);
+    var geo = (function () {
+      var geos = [bodyGeo, roofGeo];
+      var posA = [], normA = [], uvA = [], idxA = [], off = 0;
+      geos.forEach(function (g) {
+        var pp = g.attributes.position.array, nn = g.attributes.normal.array, uu = g.attributes.uv.array, ix = g.index.array;
+        for (var i = 0; i < pp.length; i++) posA.push(pp[i]);
+        for (var i = 0; i < nn.length; i++) normA.push(nn[i]);
+        for (var i = 0; i < uu.length; i++) uvA.push(uu[i]);
+        for (var i = 0; i < ix.length; i++) idxA.push(ix[i] + off);
+        off += g.attributes.position.count;
+      });
+      var merged = new THREE.BufferGeometry();
+      merged.setAttribute('position', new THREE.Float32BufferAttribute(posA, 3));
+      merged.setAttribute('normal', new THREE.Float32BufferAttribute(normA, 3));
+      merged.setAttribute('uv', new THREE.Float32BufferAttribute(uvA, 2));
+      merged.setIndex(idxA);
+      return merged;
+    })();
     var mat = new THREE.MeshToonMaterial({
       color: '#ffffff',
       gradientMap: getToonRamp(3),
