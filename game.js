@@ -409,8 +409,8 @@
   var DAY_KEYS = [
     { t: 0.00, zenith: '#0b1640', mid: '#1c3470', hor: '#2f5298', sun: '#9cc4ff', fog: '#1a2f5c', cloud: '#6b86be', hemiSky: '#5d84d4', hemiGnd: '#1d2740', sunInt: 0.26, hemiInt: 0.28, rimInt: 0.14, night: 0.90, exp: 1.0 },
     { t: 0.18, zenith: '#2c48a6', mid: '#6e72c8', hor: '#ffba7a', sun: '#ffe0a0', fog: '#e6a878', cloud: '#ffdec2', hemiSky: '#ffc88c', hemiGnd: '#6b4d38', sunInt: 0.50, hemiInt: 0.38, rimInt: 0.16, night: 0.26, exp: 1.0 },
-    { t: 0.34, zenith: '#1978e8', mid: '#4ab8ff', hor: '#c9efff', sun: '#fff5cc', fog: '#7ec8f2', cloud: '#ffffff', hemiSky: '#c6eaff', hemiGnd: '#4f8249', sunInt: 0.92, hemiInt: 0.66, rimInt: 0.30, night: 0.00, exp: 1.12 },
-    { t: 0.56, zenith: '#1f7ee8', mid: '#56c2ff', hor: '#ffebc2', sun: '#fff2be', fog: '#8ad0f5', cloud: '#fffdf5', hemiSky: '#ccecff', hemiGnd: '#548248', sunInt: 0.90, hemiInt: 0.64, rimInt: 0.30, night: 0.00, exp: 1.14 },
+    { t: 0.34, zenith: '#1978e8', mid: '#4ab8ff', hor: '#c9efff', sun: '#fff5cc', fog: '#7ec8f2', cloud: '#ffffff', hemiSky: '#c6eaff', hemiGnd: '#4f8249', sunInt: 1.0, hemiInt: 0.74, rimInt: 0.34, night: 0.00, exp: 1.14 },
+    { t: 0.56, zenith: '#1f7ee8', mid: '#56c2ff', hor: '#ffebc2', sun: '#fff2be', fog: '#8ad0f5', cloud: '#fffdf5', hemiSky: '#ccecff', hemiGnd: '#548248', sunInt: 0.98, hemiInt: 0.72, rimInt: 0.34, night: 0.00, exp: 1.16 },
     { t: 0.76, zenith: '#2e3c8c', mid: '#a864b8', hor: '#ff9954', sun: '#ffc966', fog: '#de845e', cloud: '#ffd0a6', hemiSky: '#ffab78', hemiGnd: '#59362e', sunInt: 0.80, hemiInt: 0.52, rimInt: 0.27, night: 0.20, exp: 1.10 },
     { t: 0.88, zenith: '#101d4f', mid: '#253c7c', hor: '#425898', sun: '#a8ccff', fog: '#2a3d72', cloud: '#748ec4', hemiSky: '#688ed8', hemiGnd: '#222b44', sunInt: 0.30, hemiInt: 0.30, rimInt: 0.14, night: 0.78, exp: 1.0 },
     { t: 1.00, zenith: '#0b1640', mid: '#1c3470', hor: '#2f5298', sun: '#9cc4ff', fog: '#1a2f5c', cloud: '#6b86be', hemiSky: '#5d84d4', hemiGnd: '#1d2740', sunInt: 0.26, hemiInt: 0.28, rimInt: 0.14, night: 0.90, exp: 1.0 },
@@ -2024,10 +2024,13 @@
   }
 
   function renderEquipmentModal() {
+    var tot = getTotals();
+    var statByLoadout = { attack: tot.atk, defense: tot.def, production: tot.gen, speed: tot.spd };
     var tabs = document.getElementById('loadout-tabs');
     tabs.innerHTML = KS.LOADOUT_META.map(function (m) {
       var active = m.id === state.meta.activeLoadout;
-      return '<button class="loadout-tab ' + (active ? 'active' : '') + '" data-lo="' + m.id + '" style="' + (active ? 'background:' + m.color + ';border-color:#ffe58e' : '') + '">' + m.icon + ' ' + m.label + '</button>';
+      // v4.7.0: ONE row only — the % sits beside the word inside the same tab (no duplicate stats row)
+      return '<button class="loadout-tab ' + (active ? 'active' : '') + '" data-lo="' + m.id + '" style="' + (active ? 'background:' + m.color + ';border-color:#ffe58e' : '') + '">' + m.icon + ' ' + m.label + ' <strong class="lo-pct" id="eq-stat-' + m.id + '"><bdi dir="ltr">+' + statByLoadout[m.id] + '%</bdi></strong></button>';
     }).join('');
     tabs.querySelectorAll('.loadout-tab').forEach(function (b) {
       b.addEventListener('click', function () {
@@ -2038,11 +2041,6 @@
       });
     });
 
-    var tot = getTotals();
-    document.getElementById('eq-stat-atk').innerHTML = '<span dir="ltr">+' + tot.atk + '%</span>';
-    document.getElementById('eq-stat-def').innerHTML = '<span dir="ltr">+' + tot.def + '%</span>';
-    document.getElementById('eq-stat-gen').innerHTML = '<span dir="ltr">+' + tot.gen + '%</span>';
-    document.getElementById('eq-stat-spd').innerHTML = '<span dir="ltr">+' + tot.spd + '%</span>';
 
     var loMeta = KS.LOADOUT_META.find(function (m) { return m.id === state.meta.activeLoadout; });
     document.getElementById('hero-loadout-badge').textContent = 'طقم ' + loMeta.label;

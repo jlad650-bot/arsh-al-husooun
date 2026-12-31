@@ -148,16 +148,21 @@
     camera.lookAt(0, 1.28, 0);
 
     // Punchy bright cartoon 3-light rig for razor-sharp stepped shadow bands!
-    var hemi = new THREE.HemisphereLight('#f0f8ff', '#4b6aa8', 0.62);
+    var hemi = new THREE.HemisphereLight('#f0f8ff', '#4b6aa8', 0.72);
     scene.add(hemi);
 
-    var key = new THREE.DirectionalLight('#fff8dc', 0.95);
+    var key = new THREE.DirectionalLight('#fff8dc', 1.08);
     key.position.set(3.4, 5.2, 4.8);
     scene.add(key);
 
-    var rim = new THREE.DirectionalLight('#7cc8ff', 0.40);
+    var rim = new THREE.DirectionalLight('#7cc8ff', 0.48);
     rim.position.set(-3.2, 3.0, -3.6);
     scene.add(rim);
+
+    // v4.7.0: warm gold fill from front-low so face/armor read glossy & vivid!
+    var fill = new THREE.DirectionalLight('#ffe2a8', 0.38);
+    fill.position.set(-1.6, 1.2, 4.2);
+    scene.add(fill);
 
     // Bright cartoon rarity halo disc behind hero for instant pop!
     var bgDisc = new THREE.Mesh(
@@ -235,8 +240,8 @@
     scene.add(pedestal);
 
     // Floating 4-point cartoon sparkles around hero!
-    var sparkCount = 14;
-    var sparkGeo = new THREE.OctahedronGeometry(0.065, 0);
+    var sparkCount = 18;
+    var sparkGeo = new THREE.OctahedronGeometry(0.08, 0);
     var sparkMat = new THREE.MeshBasicMaterial({ color: '#fff59d' });
     var sparkData = [];
     var sparkGroup = new THREE.Group();
@@ -783,9 +788,13 @@
         cuff.position.set(bx, 0.36, 0);
         var knee = addInk(new THREE.Mesh(new THREE.SphereGeometry(0.125, 10, 8), cuffMat), 1.2);
         knee.position.set(bx, 0.39, 0.13);
+        // v4.7.0: gleaming gold toe-cap so boots read chunky & polished!
+        var toeCap = addInk(new THREE.Mesh(new THREE.SphereGeometry(0.135, 10, 8), cuffMat), 1.16);
+        toeCap.scale.set(1.02, 0.72, 0.8);
+        toeCap.position.set(bx, 0.10, 0.30);
         var toe = addInk(new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.185, 0.40), bMat), 1.13, 1.15, 1.1);
         toe.position.set(bx, 0.09, 0.11);
-        bootsSocket.add(shin, cuff, knee, toe);
+        bootsSocket.add(shin, cuff, knee, toe, toeCap);
       });
     }
 

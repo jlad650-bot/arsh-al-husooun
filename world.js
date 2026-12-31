@@ -374,7 +374,7 @@
         '  // Crisp cel-shaded stepped cartoon water depth bands!',
         '  vec3 col = uDeepColor;',
         '  col = mix(col, uMidColor, smoothstep(0.16, 0.20, h));',
-        '  col = mix(col, vec3(0.05, 0.56, 0.94), smoothstep(0.23, 0.27, h));',
+        '  col = mix(col, vec3(0.03, 0.48, 0.92), smoothstep(0.22, 0.26, h));',
         '  col = mix(col, uTurqColor, smoothstep(0.285, 0.32, h));',
         '  col = mix(col, uShallowColor, smoothstep(0.335, 0.365, h));',
         '  col *= mix(1.0, 0.38, uNightAmt);',
@@ -392,11 +392,11 @@
         '  vec2 rel = vWorldPos.xz - cameraPosition.xz;',
         '  float along = dot(normalize(rel + vec2(0.0001)), toSun);',
         '  float glitter = smoothstep(0.72, 0.97, along) * (0.35 + 0.65 * smoothstep(0.2, 0.9, abs(w0))) * medFade;',
-        '  col += uSunColor * glitter * 0.34 * (1.0 - uNightAmt * 0.55);',
+        '  col += uSunColor * glitter * 0.46 * (1.0 - uNightAmt * 0.55);',
         '  vec3 halfV = normalize(normalize(uSunDir) + viewDir);',
         '  float spec = pow(max(dot(nrm, halfV), 0.0), mix(20.0, 64.0, fineFade));',
         '  float toonGlint = smoothstep(0.55, 0.65, spec) * fineFade;',
-        '  col += uSunColor * toonGlint * 0.62;',
+        '  col += uSunColor * toonGlint * 0.78;',
         '  float shore = smoothstep(0.335, 0.368, h) * (1.0 - smoothstep(0.395, 0.43, h));',
         '  float rip = mix(0.75, 0.5 + 0.5 * sin(h * 130.0 - uTime * 2.5 + w0 * 1.6), medFade);',
         '  float foamBand = smoothstep(0.46, 0.54, shore * rip) + smoothstep(0.362, 0.382, h) * 0.72;',
@@ -412,7 +412,7 @@
         '  float crest = smoothstep(0.86, 1.0, sin(wavePhase + 0.9)) * smoothstep(0.32, 0.37, h) * (1.0 - smoothstep(0.39, 0.44, h)) * medFade;',
         '  foamBand += surf * 0.8 + crest * 0.5;',
         '  col = mix(col, uFoamColor * mix(1.0, 0.62, uNightAmt), clamp(foamBand, 0.0, 0.97));',
-        '  col += vec3(1.0) * crest * 0.35 * (1.0 - uNightAmt * 0.5);',
+        '  col += vec3(1.0) * crest * 0.48 * (1.0 - uNightAmt * 0.5);',
         '  float distFade = clamp(length(vWorldPos.xz) / 4400.0, 0.0, 1.0);',
         '  col = mix(col, uFogColor, distFade * distFade * 0.72);',
         '  gl_FragColor = vec4(col, 1.0);',
@@ -1656,6 +1656,9 @@
       // v4.2.0: lighter top-knot layer + tiny red berries for a lush garden feel!
       var shrubTops = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.52, 1), shMat, shrubSpots.length);
       shrubTops.castShadow = true;
+      // v4.7.0: sun-kissed third crown puff so shrubs read lush & rounded!
+      var shrubCrowns = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.36, 1), shMat, shrubSpots.length);
+      shrubCrowns.castShadow = true;
       var berries = new THREE.InstancedMesh(new THREE.SphereGeometry(0.13, 6, 5), new THREE.MeshToonMaterial({ color: '#e83a4a', gradientMap: getToonRamp(3), emissive: '#5a0a12', emissiveIntensity: 0.3 }), shrubSpots.length * 3);
       shrubSpots.forEach(function (p, idx) {
         dummy.position.set(p.x, p.y + 0.3 * p.s, p.z);
@@ -1671,6 +1674,12 @@
         shrubTops.setMatrixAt(idx, dummy.matrix);
         col.offsetHSL(0.01, 0.04, 0.1);
         shrubTops.setColorAt(idx, col);
+        dummy.position.set(p.x - Math.cos(p.r) * 0.18 * p.s, p.y + 0.86 * p.s, p.z - Math.sin(p.r) * 0.18 * p.s);
+        dummy.scale.set(p.s * 0.95, p.s * 0.55, p.s * 0.9);
+        dummy.updateMatrix();
+        shrubCrowns.setMatrixAt(idx, dummy.matrix);
+        col.offsetHSL(0.015, 0.05, 0.09);
+        shrubCrowns.setColorAt(idx, col);
         dummy.rotation.set(0, p.r, 0);
         for (var bk = 0; bk < 3; bk++) {
           var ba = p.r + bk * 2.1 + 0.4;
@@ -1680,7 +1689,7 @@
           berries.setMatrixAt(idx * 3 + bk, dummy.matrix);
         }
       });
-      group.add(shrubs, shrubTops, berries);
+      group.add(shrubs, shrubTops, shrubCrowns, berries);
     }
 
     if (rockSpots.length) {

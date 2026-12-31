@@ -1200,36 +1200,30 @@ html, body {
 }
 
 /* ---- Equipment & 4 Loadouts Screen ---- */
-.loadout-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-bottom: 8px; }
+.loadout-tabs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-bottom: 10px; }
 .loadout-tab {
-  min-height: 38px;
+  min-height: 40px;
+  padding: 4px 2px;
   border-radius: 11px;
   border: 1.5px solid rgba(255,255,255,0.16);
   background: rgba(255,255,255,0.06);
   color: #dce6f5;
   font-family: inherit;
-  font-size: 0.74rem;
+  font-size: 0.70rem;
   font-weight: 800;
   cursor: pointer;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 3px;
+  white-space: nowrap;
 }
+.loadout-tab .lo-pct { color: #ffe185; font-size: 0.70rem; font-weight: 900; }
+.loadout-tab.active .lo-pct { color: #fff7d6; }
 .loadout-tab.active {
   color: #fff;
   box-shadow: 0 0 12px rgba(245, 184, 46, 0.35);
 }
-.equip-stats-bar { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; margin-bottom: 10px; }
-.es-pill {
-  padding: 5px 3px;
-  border-radius: 10px;
-  background: rgba(255,255,255,0.05);
-  border: 1px solid rgba(255,255,255,0.12);
-  font-size: 0.65rem;
-}
-.es-pill span { display: block; color: var(--text-dim); }
-.es-pill strong { display: block; font-size: 0.76rem; color: #ffe185; }
 
 .hero-stage {
   display: grid;
