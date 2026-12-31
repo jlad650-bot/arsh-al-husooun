@@ -33,6 +33,61 @@
     return tex;
   }
 
+  /* ---- v4.9.0: Procedural PBR derivation (Normal + Roughness + AO) from a height/bump canvas ----
+     Sobel gradients -> tangent-space normal map (wrap-around sampling so repeats stay seamless),
+     roughness = base + cavity darkening inverted, AO = blurred height occlusion (cheap 4-tap horizon).
+     MeshToonMaterial honours normalMap/bumpMap (and aoMap via the uv channel in r149);
+     roughnessMap is emitted for correctness and consumed by any standard material — for toon
+     surfaces the visible roughness feel comes from bumpScale (gated per quality in game.js). */
+  function derivePbrMaps(heightCanvas, strength, roughBase, repX, repY) {
+    var w = heightCanvas.width, h = heightCanvas.height;
+    var sctx = heightCanvas.getContext('2d');
+    var src = sctx.getImageData(0, 0, w, h).data;
+    function hgt(x, y) {
+      var xx = ((x % w) + w) % w, yy = ((y % h) + h) % h;
+      return src[(yy * w + xx) * 4] / 255;
+    }
+    var nC = makeCanvas(w, h), rC = makeCanvas(w, h), aC = makeCanvas(w, h);
+    var nCtx = nC.getContext('2d'), rCtx = rC.getContext('2d'), aCtx = aC.getContext('2d');
+    var nImg = nCtx.createImageData(w, h), rImg = rCtx.createImageData(w, h), aImg = aCtx.createImageData(w, h);
+    var st = (typeof strength === 'number' && strength > 0) ? strength : 2.0;
+    var rb = (typeof roughBase === 'number') ? roughBase : 0.78;
+    for (var y = 0; y < h; y++) {
+      for (var x = 0; x < w; x++) {
+        var tl = hgt(x - 1, y - 1), t = hgt(x, y - 1), tr = hgt(x + 1, y - 1);
+        var l = hgt(x - 1, y), rr = hgt(x + 1, y);
+        var bl = hgt(x - 1, y + 1), b = hgt(x, y + 1), br = hgt(x + 1, y + 1);
+        var dx = (tr + 2 * rr + br) - (tl + 2 * l + bl);
+        var dy = (bl + 2 * b + br) - (tl + 2 * t + tr);
+        var nx = -dx * st, ny = dy * st, nz = 1.0;
+        var il = 1 / Math.sqrt(nx * nx + ny * ny + nz * nz);
+        var idx = (y * w + x) * 4;
+        nImg.data[idx] = Math.round((nx * il * 0.5 + 0.5) * 255);
+        nImg.data[idx + 1] = Math.round((ny * il * 0.5 + 0.5) * 255);
+        nImg.data[idx + 2] = Math.round((nz * il * 0.5 + 0.5) * 255);
+        nImg.data[idx + 3] = 255;
+        var cav = Math.max(0, Math.min(1, (dx * dx + dy * dy) * 2.2));
+        var rough = Math.max(0.08, Math.min(1, rb + (0.5 - hgt(x, y)) * 0.22 + cav * 0.18));
+        var rv = Math.round(rough * 255);
+        rImg.data[idx] = rv; rImg.data[idx + 1] = rv; rImg.data[idx + 2] = rv; rImg.data[idx + 3] = 255;
+        var oc = 0;
+        oc += Math.max(0, hgt(x - 2, y) - hgt(x, y)) + Math.max(0, hgt(x + 2, y) - hgt(x, y));
+        oc += Math.max(0, hgt(x, y - 2) - hgt(x, y)) + Math.max(0, hgt(x, y + 2) - hgt(x, y));
+        var ao = Math.max(0.55, Math.min(1, 1 - oc * 1.35 - cav * 0.16));
+        var av = Math.round(ao * 255);
+        aImg.data[idx] = av; aImg.data[idx + 1] = av; aImg.data[idx + 2] = av; aImg.data[idx + 3] = 255;
+      }
+    }
+    nCtx.putImageData(nImg, 0, 0);
+    rCtx.putImageData(rImg, 0, 0);
+    aCtx.putImageData(aImg, 0, 0);
+    return {
+      normalMap: makeTexture(nC, repX, repY, false),
+      roughnessMap: makeTexture(rC, repX, repY, false),
+      aoMap: makeTexture(aC, repX, repY, false),
+    };
+  }
+
   function roundRectPath(ctx, x, y, w, h, r) {
     ctx.beginPath();
     ctx.moveTo(x + r, y);
@@ -129,9 +184,13 @@
     ctx.fillStyle = wg;
     ctx.fillRect(0, 0, size, size);
 
+    var pbrStone = derivePbrMaps(bmp, 2.2, 0.78, 1.25, 1.0);
     return {
       map: makeTexture(col, 1.25, 1.0, true),
       bumpMap: makeTexture(bmp, 1.25, 1.0, false),
+      normalMap: pbrStone.normalMap,
+      roughnessMap: pbrStone.roughnessMap,
+      aoMap: pbrStone.aoMap,
     };
   }
 
@@ -186,9 +245,13 @@
       }
     }
 
+    var pbrRoof = derivePbrMaps(bmp, 2.6, 0.62, 1.75, 1.35);
     return {
       map: makeTexture(col, 1.75, 1.35, true),
       bumpMap: makeTexture(bmp, 1.75, 1.35, false),
+      normalMap: pbrRoof.normalMap,
+      roughnessMap: pbrRoof.roughnessMap,
+      aoMap: pbrRoof.aoMap,
     };
   }
 
@@ -306,9 +369,13 @@
       bctx.fillRect(sx, sy, sz, sz);
     }
 
+    var pbrRock = derivePbrMaps(bmp, 3.0, 0.9, 1.25, 1.05);
     return {
       map: makeTexture(col, 1.25, 1.05, true),
       bumpMap: makeTexture(bmp, 1.25, 1.05, false),
+      normalMap: pbrRock.normalMap,
+      roughnessMap: pbrRock.roughnessMap,
+      aoMap: pbrRock.aoMap,
     };
   }
 
@@ -860,6 +927,7 @@
     createToonGradientMap: createToonGradientMap,
     getToonRamp3: getToonRamp3,
     getToonRamp4: getToonRamp4,
+    derivePbrMaps: derivePbrMaps,
     createStoneTextures: createStoneTextures,
     createRoofTextures: createRoofTextures,
     createTerrainDetailTexture: createTerrainDetailTexture,

@@ -58,6 +58,8 @@
         uSunColor: { value: new THREE.Color('#ffefb8') },
         uNightAmt: { value: 0.0 },
         uTime: { value: 0.0 },
+        uVolumetric: { value: 0.0 },
+        uHdriBoost: { value: 0.0 },
       },
       vertexShader: [
         'varying vec3 vWorldPos;',
@@ -76,6 +78,8 @@
         'uniform vec3 uSunColor;',
         'uniform float uNightAmt;',
         'uniform float uTime;',
+        'uniform float uVolumetric;',
+        'uniform float uHdriBoost;',
         'varying vec3 vWorldPos;',
         'float hash31(vec3 p) {',
         '  p = fract(p * 0.1031);',
@@ -93,6 +97,13 @@
         '  sky += uSunColor * pow(sunAmt, 6.0) * 0.42 * dayVis;',
         '  sky += uSunColor * pow(sunAmt, 28.0) * 0.38 * dayVis;',
         '  sky += vec3(1.0, 0.97, 0.88) * smoothstep(0.9985, 0.9996, sunAmt) * 1.8 * dayVis;',
+        '  // v4.9.0 HDRI sky (procedural, HDR values >1): wide halo + hot disc core + bright horizon band',
+        '  sky += uSunColor * pow(sunAmt, 1.6) * (0.30 + 0.35 * uHdriBoost) * dayVis;',
+        '  sky += vec3(1.0, 0.98, 0.92) * pow(sunAmt, 90.0) * (1.35 + 0.85 * uHdriBoost) * dayVis;',
+        '  sky += uHorizon * pow(sunAmt, 2.0) * (1.0 - smoothstep(0.0, 0.20, h)) * 0.22 * dayVis;',
+        '  // v4.9.0 volumetric-light approximation: broad soft shaft glow around the sun (High/Ultra only)',
+        '  sky += uSunColor * pow(sunAmt, 1.25) * 0.34 * uVolumetric * dayVis;',
+        '  sky += vec3(1.0, 0.90, 0.68) * pow(sunAmt, 4.0) * 0.20 * uVolumetric * dayVis;',
         '  // Warm golden horizon glow toward the sun (cartoon sunset halo)!',
         '  sky += vec3(1.0, 0.62, 0.28) * pow(sunAmt, 2.0) * (1.0 - smoothstep(0.0, 0.38, h)) * 0.32 * dayVis;',
         '  float moonAmt = max(dot(dir, normalize(uMoonDir)), 0.0);',
@@ -248,6 +259,24 @@
             'float n3 = sin(vTerrWPos.x * 0.39 + vTerrWPos.z * 0.33);',
             'float microVar = (n1 * 0.05 * tMed + n2 * 0.038 * tFine + n3 * 0.02 * tFine * tFine);',
             'diffuseColor.rgb *= (1.0 + microVar);',
+            ' // v4.9.0 procedural value-noise octaves (hash-based) + slope/concavity AO shading',
+            'vec2 vnc = vTerrWPos.xz * 0.045;',
+            'vec2 vnCell = floor(vnc); vec2 vnF = fract(vnc); vec2 vnU = vnF * vnF * (3.0 - 2.0 * vnF);',
+            'float vnH00 = fract(sin(dot(vnCell, vec2(127.1, 311.7))) * 43758.5453);',
+            'float vnH10 = fract(sin(dot(vnCell + vec2(1.0, 0.0), vec2(127.1, 311.7))) * 43758.5453);',
+            'float vnH01 = fract(sin(dot(vnCell + vec2(0.0, 1.0), vec2(127.1, 311.7))) * 43758.5453);',
+            'float vnH11 = fract(sin(dot(vnCell + vec2(1.0, 1.0), vec2(127.1, 311.7))) * 43758.5453);',
+            'float vn1 = mix(mix(vnH00, vnH10, vnU.x), mix(vnH01, vnH11, vnU.x), vnU.y);',
+            'vec2 vnc2 = vTerrWPos.xz * 0.19;',
+            'vec2 vnCell2 = floor(vnc2); vec2 vnF2 = fract(vnc2); vec2 vnU2 = vnF2 * vnF2 * (3.0 - 2.0 * vnF2);',
+            'float vnG00 = fract(sin(dot(vnCell2, vec2(269.5, 183.3))) * 43758.5453);',
+            'float vnG10 = fract(sin(dot(vnCell2 + vec2(1.0, 0.0), vec2(269.5, 183.3))) * 43758.5453);',
+            'float vnG01 = fract(sin(dot(vnCell2 + vec2(0.0, 1.0), vec2(269.5, 183.3))) * 43758.5453);',
+            'float vnG11 = fract(sin(dot(vnCell2 + vec2(1.0, 1.0), vec2(269.5, 183.3))) * 43758.5453);',
+            'float vn2 = mix(mix(vnG00, vnG10, vnU2.x), mix(vnG01, vnG11, vnU2.x), vnU2.y);',
+            'diffuseColor.rgb *= (1.0 + (vn1 - 0.5) * 0.11 * tMed + (vn2 - 0.5) * 0.07 * tFine);',
+            'float aoShade = clamp(vTerrWNrm.y, 0.0, 1.0);',
+            'diffuseColor.rgb *= mix(0.82, 1.0, aoShade) * (0.94 + 0.06 * tMed);',
             'vec3 warmTint = mix(vec3(0.95, 1.04, 0.90), vec3(1.06, 0.97, 0.84), smoothstep(-0.6, 0.6, n1));',
             'diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * warmTint, 0.42 * tMed);',
             'float slope = 1.0 - clamp(vTerrWNrm.y, 0.0, 1.0);',
@@ -380,6 +409,15 @@
         '  col *= mix(1.0, 0.38, uNightAmt);',
         '  vec3 refl = mix(uSkyRefl, uSunColor, fresnel * 0.55);',
         '  col = mix(col, refl, step(0.45, fresnel) * 0.30 * (1.0 - uNightAmt * 0.4));',
+        '  // v4.9.0 planar-reflection approximation: reflect view across the wave normal and',
+        '  // sample a sky-gradient + mirrored sun disc (no render-target reflector on mobile).',
+        '  vec3 reflDir = reflect(-viewDir, nrm);',
+        '  float reflH = clamp(reflDir.y, 0.0, 1.0);',
+        '  vec3 planarSky = mix(uSkyRefl * 1.18, uSkyRefl * 0.62, smoothstep(0.05, 0.75, reflH));',
+        '  float mirrorSun = pow(max(dot(reflDir, normalize(uSunDir)), 0.0), 18.0);',
+        '  planarSky += uSunColor * mirrorSun * 0.85 * uSpecBoost;',
+        '  float planarMix = clamp(fresnel * 1.15, 0.0, 0.72) * (1.0 - uNightAmt * 0.45) * medFade;',
+        '  col = mix(col, planarSky, planarMix * 0.62);',
         '  // Cartoon sparkle glints: tiny twinkling stars scattered on the waves!',
         '  vec2 cell = floor(vWorldPos.xz * 0.22);',
         '  float tw = sin(uTime * (2.2 + hash12(cell) * 2.6) + hash12(cell + 7.0) * 40.0);',
@@ -578,6 +616,12 @@
 
     var rockMat = new THREE.MeshToonMaterial({
       color: '#b3a58f',
+      map: (rockTexPack && rockTexPack.map) || null,
+      bumpMap: (rockTexPack && rockTexPack.bumpMap) || null,
+      bumpScale: 0.6,
+      normalMap: (rockTexPack && rockTexPack.normalMap) || null,
+      normalScale: new THREE.Vector2(0.6, 0.6),
+      roughnessMap: (rockTexPack && rockTexPack.roughnessMap) || null,
       gradientMap: getToonRamp(3),
     });
     var mossRockMat = new THREE.MeshToonMaterial({
@@ -936,6 +980,9 @@
     mat.onBeforeCompile = function (shader) {
       shader.uniforms.uWindTime = uniformsRef.uWindTime;
       shader.uniforms.uWindStrength = uniformsRef.uWindStrength;
+      // v4.9.0 subsurface-scattering approximation for leaves: wrap-lighting backlight glow
+      shader.uniforms.uSunDirW = uniformsRef.uSunDirW;
+      shader.uniforms.uSSS = uniformsRef.uSSS;
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nuniform float uWindTime;\nuniform float uWindStrength;')
         .replace(
@@ -953,6 +1000,19 @@
             'transformed.z += wGust * wH * ' + (amp * 0.55).toFixed(3) + ' * uWindStrength;',
           ].join('\n')
         );
+      // Inject after emissivemap_fragment: by then `normal` exists in the toon shader.
+      shader.fragmentShader = shader.fragmentShader
+        .replace('#include <common>', '#include <common>\nuniform vec3 uSunDirW;\nuniform float uSSS;')
+        .replace(
+          '#include <emissivemap_fragment>',
+          [
+            '#include <emissivemap_fragment>',
+            'vec3 sssView = normalize(cameraPosition - vViewPosition);',
+            'float sssWrap = clamp(dot(normal, -normalize(uSunDirW)) * 0.5 + 0.5, 0.0, 1.0);',
+            'float sssBack = pow(clamp(dot(sssView, -normalize(uSunDirW)), 0.0, 1.0), 2.0);',
+            'totalEmissiveRadiance += vec3(1.0, 0.82, 0.45) * (sssWrap * 0.10 + sssBack * 0.16) * uSSS;',
+          ].join('\n')
+        );
     };
     return mat;
   }
@@ -964,6 +1024,9 @@
     var windUniforms = {
       uWindTime: { value: 0 },
       uWindStrength: { value: 1.0 },
+      // v4.9.0: shared sun direction + SSS strength for foliage translucency (updated per-frame via update())
+      uSunDirW: { value: new THREE.Vector3(0.58, 0.56, 0.42).normalize() },
+      uSSS: { value: 0.0 },
     };
     var shadowCasters = [];
 
@@ -1209,6 +1272,13 @@
         color: '#ffffff',
         vertexColors: true,
         gradientMap: getToonRamp(3),
+        // v4.9.0: procedural rock Normal/Roughness/AO (from createContinentNature rock pack)
+        map: (rockTexPack && rockTexPack.map) || null,
+        bumpMap: (rockTexPack && rockTexPack.bumpMap) || null,
+        bumpScale: 0.55,
+        normalMap: (rockTexPack && rockTexPack.normalMap) || null,
+        normalScale: new THREE.Vector2(0.55, 0.55),
+        roughnessMap: (rockTexPack && rockTexPack.roughnessMap) || null,
       };
       var baseMat = new THREE.MeshToonMaterial(rockOpts);
       var shoulderMat = new THREE.MeshToonMaterial(rockOpts);
@@ -1736,6 +1806,7 @@
         reedsMesh.visible = reedsMesh.count > 0;
       }
       windUniforms.uWindStrength.value = cfg.windStrength;
+      windUniforms.uSSS.value = (cfg && typeof cfg.sssStrength === 'number') ? cfg.sssStrength : 0.0;
       for (var i = 0; i < shadowCasters.length; i++) {
         shadowCasters[i].castShadow = !!cfg.envShadows;
       }
@@ -1743,7 +1814,7 @@
 
     return {
       group: group,
-      update: function (clockT) { windUniforms.uWindTime.value = clockT; },
+      update: function (clockT, sunDirVec) { windUniforms.uWindTime.value = clockT; if (sunDirVec) windUniforms.uSunDirW.value.copy(sunDirVec); },
       setQuality: setQuality,
       getCounts: function () {
         return {
@@ -1788,6 +1859,9 @@
         map: texPack.stone.map,
         bumpMap: texPack.stone.bumpMap,
         bumpScale: 0.55,
+        normalMap: texPack.stone.normalMap || null,
+        normalScale: new THREE.Vector2(0.55, 0.55),
+        roughnessMap: texPack.stone.roughnessMap || null,
         color: '#f2f5ff',
         gradientMap: getToonRamp(3),
       }),
@@ -1795,6 +1869,9 @@
         map: texPack.sandstone.map,
         bumpMap: texPack.sandstone.bumpMap,
         bumpScale: 0.55,
+        normalMap: texPack.sandstone.normalMap || null,
+        normalScale: new THREE.Vector2(0.55, 0.55),
+        roughnessMap: texPack.sandstone.roughnessMap || null,
         color: '#ffe4b3',
         gradientMap: getToonRamp(3),
       }),
@@ -1802,6 +1879,9 @@
         map: texPack.slate.map,
         bumpMap: texPack.slate.bumpMap,
         bumpScale: 0.55,
+        normalMap: texPack.slate.normalMap || null,
+        normalScale: new THREE.Vector2(0.55, 0.55),
+        roughnessMap: texPack.slate.roughnessMap || null,
         color: '#cad6f0',
         gradientMap: getToonRamp(3),
       }),
@@ -1851,6 +1931,9 @@
           map: roofTex.map,
           bumpMap: roofTex.bumpMap,
           bumpScale: 0.5,
+          normalMap: roofTex.normalMap || null,
+          normalScale: new THREE.Vector2(0.5, 0.5),
+          roughnessMap: roofTex.roughnessMap || null,
           gradientMap: getToonRamp(4),
         }),
         banner: new THREE.MeshToonMaterial({
@@ -1873,15 +1956,15 @@
       royal: { stone: mats.stone, roof: mats.factions[1].roof },
       desert: {
         stone: mats.sandstone,
-        roof: new THREE.MeshToonMaterial({ map: global.TextureFactory.createRoofTextures('#f2a51a', '#7c4e08').map, bumpMap: global.TextureFactory.createRoofTextures('#f2a51a', '#7c4e08').bumpMap, bumpScale: 0.5, gradientMap: getToonRamp(4) }),
+        roof: (function () { var rt = global.TextureFactory.createRoofTextures('#f2a51a', '#7c4e08'); return new THREE.MeshToonMaterial({ map: rt.map, bumpMap: rt.bumpMap, bumpScale: 0.5, normalMap: rt.normalMap || null, normalScale: new THREE.Vector2(0.5, 0.5), roughnessMap: rt.roughnessMap || null, gradientMap: getToonRamp(4) }); })(),
       },
       obsidian: {
         stone: mats.obsidian,
-        roof: new THREE.MeshToonMaterial({ map: global.TextureFactory.createRoofTextures('#884ce6', '#33156b').map, bumpMap: global.TextureFactory.createRoofTextures('#884ce6', '#33156b').bumpMap, bumpScale: 0.5, gradientMap: getToonRamp(4) }),
+        roof: (function () { var rt = global.TextureFactory.createRoofTextures('#884ce6', '#33156b'); return new THREE.MeshToonMaterial({ map: rt.map, bumpMap: rt.bumpMap, bumpScale: 0.5, normalMap: rt.normalMap || null, normalScale: new THREE.Vector2(0.5, 0.5), roughnessMap: rt.roughnessMap || null, gradientMap: getToonRamp(4) }); })(),
       },
       emerald: {
         stone: mats.emeraldStone,
-        roof: new THREE.MeshToonMaterial({ map: global.TextureFactory.createRoofTextures('#19b879', '#095939').map, bumpMap: global.TextureFactory.createRoofTextures('#19b879', '#095939').bumpMap, bumpScale: 0.5, gradientMap: getToonRamp(4) }),
+        roof: (function () { var rt = global.TextureFactory.createRoofTextures('#19b879', '#095939'); return new THREE.MeshToonMaterial({ map: rt.map, bumpMap: rt.bumpMap, bumpScale: 0.5, normalMap: rt.normalMap || null, normalScale: new THREE.Vector2(0.5, 0.5), roughnessMap: rt.roughnessMap || null, gradientMap: getToonRamp(4) }); })(),
       },
     };
 

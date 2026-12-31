@@ -311,7 +311,7 @@
   }
 
   /* ---- Subtle Ambient Sunlit Dust Motes Drifting Across Close-Up World ---- */
-  var AMBIENT_MOTE_COUNT = 44;
+  var AMBIENT_MOTE_COUNT = 64; // v4.9.0: covers Ultra particle density
   var activeMoteLimit = 28;
   var ambientMotes = [];
   for (var ami = 0; ami < AMBIENT_MOTE_COUNT; ami++) {
@@ -341,10 +341,11 @@
   /* ---- Graphics Quality Presets (Low / Medium / High / Ultra — persisted in localStorage) ---- */
   var GFX_KEY = 'arsh_gfx_quality_v1';
   var GFX_PRESETS = {
-    low:    { label: 'منخفض', dprMax: 1.0,  shadows: false, shadowSize: 512,  envShadows: false, shadowRange: 110, drawDist: 4600,  fogScale: 1.45, treeDensity: 0.45, grassDensity: 0.25,  flowerDensity: 0.0,  reedDensity: 0.25, cloudDensity: 0.25, mistDensity: 0.0,  motes: 6,  windStrength: 0.45, bumpScale: 0.22, specBoost: 0.85 },
-    medium: { label: 'متوسط', dprMax: 1.25, shadows: false, shadowSize: 512,  envShadows: false, shadowRange: 125, drawDist: 7200,  fogScale: 1.15, treeDensity: 0.72, grassDensity: 0.55, flowerDensity: 0.30, reedDensity: 0.55, cloudDensity: 0.55, mistDensity: 0.45, motes: 16, windStrength: 0.8,  bumpScale: 0.32, specBoost: 1.10 },
-    high:   { label: 'عالي',  dprMax: 1.75, shadows: true,  shadowSize: 1024, envShadows: true,  shadowRange: 150, drawDist: 10500, fogScale: 1.0,  treeDensity: 1.0,  grassDensity: 0.85, flowerDensity: 0.70, reedDensity: 0.85, cloudDensity: 0.80, mistDensity: 0.80, motes: 28, windStrength: 1.0,  bumpScale: 0.50, specBoost: 1.35 },
-    ultra:  { label: 'فائق',  dprMax: 2.0,  shadows: true,  shadowSize: 2048, envShadows: true,  shadowRange: 220, drawDist: 14500, fogScale: 0.78, treeDensity: 1.0,  grassDensity: 1.0,  flowerDensity: 1.0,  reedDensity: 1.0,  cloudDensity: 1.0,  mistDensity: 1.0,  motes: 44, windStrength: 1.25, bumpScale: 0.66, specBoost: 1.65 },
+    // v4.9.0 technique gates: pbrMaps (normal/rough/AO sampling), softShadowRadius, volumetric, sss (foliage), motionBlur+colorGrade (canvas filter), hdriSky boost
+    low:    { label: 'منخفض', dprMax: 1.0,  shadows: false, shadowSize: 512,  envShadows: false, shadowRange: 110, drawDist: 4600,  fogScale: 1.45, treeDensity: 0.45, grassDensity: 0.25,  flowerDensity: 0.0,  reedDensity: 0.25, cloudDensity: 0.25, mistDensity: 0.0,  motes: 6,  windStrength: 0.45, bumpScale: 0.22, specBoost: 0.85, pbrMaps: false, shadowRadius: 0, volumetric: 0.0, sssStrength: 0.0, motionBlur: false, colorGrade: '', hdriBoost: 0.0 },
+    medium: { label: 'متوسط', dprMax: 1.25, shadows: false, shadowSize: 512,  envShadows: false, shadowRange: 125, drawDist: 7200,  fogScale: 1.15, treeDensity: 0.72, grassDensity: 0.55, flowerDensity: 0.30, reedDensity: 0.55, cloudDensity: 0.55, mistDensity: 0.45, motes: 16, windStrength: 0.8,  bumpScale: 0.32, specBoost: 1.10, pbrMaps: false, shadowRadius: 0, volumetric: 0.0, sssStrength: 0.0, motionBlur: false, colorGrade: '', hdriBoost: 0.0 },
+    high:   { label: 'عالي',  dprMax: 1.75, shadows: true,  shadowSize: 1024, envShadows: true,  shadowRange: 150, drawDist: 10500, fogScale: 1.0,  treeDensity: 1.0,  grassDensity: 0.85, flowerDensity: 0.70, reedDensity: 0.85, cloudDensity: 0.80, mistDensity: 0.80, motes: 36, windStrength: 1.0,  bumpScale: 0.50, specBoost: 1.35, pbrMaps: true, shadowRadius: 4, volumetric: 0.55, sssStrength: 0.7, motionBlur: true, colorGrade: 'saturate(1.06) contrast(1.03)', hdriBoost: 0.6 },
+    ultra:  { label: 'فائق',  dprMax: 2.0,  shadows: true,  shadowSize: 2048, envShadows: true,  shadowRange: 220, drawDist: 14500, fogScale: 0.78, treeDensity: 1.0,  grassDensity: 1.0,  flowerDensity: 1.0,  reedDensity: 1.0,  cloudDensity: 1.0,  mistDensity: 1.0,  motes: 64, windStrength: 1.25, bumpScale: 0.66, specBoost: 1.65, pbrMaps: true, shadowRadius: 7, volumetric: 1.0, sssStrength: 1.0, motionBlur: true, colorGrade: 'saturate(1.10) contrast(1.05)', hdriBoost: 1.0 },
   };
   var gfxQuality = 'high';
   try {
@@ -376,7 +377,31 @@
     sunLight.shadow.camera.top = cfg.shadowRange;
     sunLight.shadow.camera.bottom = -cfg.shadowRange;
     sunLight.shadow.camera.updateProjectionMatrix();
+    // v4.9.0 soft shadows: PCFSoft already on; widen the penumbra radius on High/Ultra
+    if ('radius' in sunLight.shadow) sunLight.shadow.radius = cfg.shadowRadius || 0;
     renderer.shadowMap.needsUpdate = true;
+    // v4.9.0: gate procedural Normal/AO sampling cost by quality (Low/Medium keep bump only)
+    var pbrOn = !!cfg.pbrMaps;
+    if (sharedMats && sharedMats.stone) {
+      [sharedMats.stone, sharedMats.sandstone, sharedMats.slate].forEach(function (m) {
+        if (!m) return;
+        if (m.normalScale) m.normalScale.setScalar(pbrOn ? 0.55 : 0.0);
+        m.needsUpdate = true;
+      });
+      if (sharedMats.factions) {
+        Object.keys(sharedMats.factions).forEach(function (fk) {
+          var rm = sharedMats.factions[fk] && sharedMats.factions[fk].roof;
+          if (rm && rm.normalScale) { rm.normalScale.setScalar(pbrOn ? 0.5 : 0.0); rm.needsUpdate = true; }
+        });
+      }
+    }
+    // v4.9.0 volumetric light + HDRI sky boost (sky shader uniforms; High/Ultra only)
+    if (skyDome && skyDome.material && skyDome.material.uniforms) {
+      if (skyDome.material.uniforms.uVolumetric) skyDome.material.uniforms.uVolumetric.value = cfg.volumetric || 0;
+      if (skyDome.material.uniforms.uHdriBoost) skyDome.material.uniforms.uHdriBoost.value = cfg.hdriBoost || 0;
+    }
+    // v4.9.0 color grade: subtle CSS grade on the WebGL canvas (High/Ultra); cleared on Low/Medium
+    if (renderer && renderer.domElement) renderer.domElement.style.filter = cfg.colorGrade || '';
 
     camera.far = cfg.drawDist;
     camera.updateProjectionMatrix();
@@ -859,7 +884,9 @@
     scene.fog.density = (0.00024 + (0.000055 - 0.00024) * fogT) * cfgF.fogScale;
     farCastles.capBeams.visible = cam.dist > (farCastles.capBeams.visible ? 175 : 215);
     if (minimapZoomTag) {
-      minimapZoomTag.textContent = worldModeActive ? 'عرض القارة' : '10,000 قلعة';
+      // v4.9.0: '10,000 قلعة' label removed from the minimap per user request; world-mode hint stays.
+      minimapZoomTag.textContent = worldModeActive ? 'عرض القارة' : '';
+      minimapZoomTag.style.display = worldModeActive ? '' : 'none';
     }
   }
 
@@ -2122,7 +2149,9 @@
     });
 
     var slObj = KS.SLOTS.find(function (s) { return s.key === state.activeGearSlot; });
-    document.getElementById('gear-drawer-title').textContent = 'قطع خانة ' + slObj.label + ' (جواهر التطوير 💎 عند احتلال قلعة: أخضر 90% • أزرق 60% • أرجواني 30% • برتقالي 10%)';
+    // v4.9.0: golden info line removed per user request — drawer title is now just the slot name.
+    // Rarity drop % (90/60/30/10) still shows inside each gear card's own hint line.
+    document.getElementById('gear-drawer-title').textContent = 'قطع خانة ' + slObj.label;
     var items = KS.GEAR_CATALOG.filter(function (g) { return g.slot === state.activeGearSlot; });
     var listEl = document.getElementById('gear-list');
     listEl.innerHTML = items.map(function (g) {
@@ -3479,6 +3508,7 @@
   });
 
   /* ---- Main Smooth Animation Loop ---- */
+  var motionBlurState = { x: 0, z: 0 }; // v4.9.0 camera-velocity tracker for the motion-blur approximation
   var lastTime = performance.now();
   var clockT = 0;
 
@@ -3490,7 +3520,7 @@
 
     oceanObj.material.uniforms.uTime.value = clockT;
     applyDayNight(rawDt);
-    natureObj.update(clockT);
+    natureObj.update(clockT, sunDir);
     cloudsObj.update(rawDt, curCloudHex, curNightAmt, clockT, cam.dist);
     waterfallsObj.update(clockT, rawDt, curNightAmt);
     if (sharedMats.dashTex) sharedMats.dashTex.offset.x -= rawDt * 0.35;
@@ -3594,6 +3624,24 @@
     }
 
     updateCamera(rawDt);
+    // v4.9.0 motion-blur approximation (High/Ultra): brief directional-feel blur while the camera pans fast.
+    // True velocity-buffer motion blur is too heavy for mobile WebGL; this is gated by quality + camera speed
+    // and always removed when the camera settles, so the v3.16.2 flicker fix is unaffected.
+    (function () {
+      var cfgNow = GFX_PRESETS[gfxQuality] || GFX_PRESETS.high;
+      if (!cfgNow.motionBlur) {
+        if (renderer.domElement.style.filter && renderer.domElement.style.filter.indexOf('blur') >= 0) {
+          renderer.domElement.style.filter = cfgNow.colorGrade || '';
+        }
+        return;
+      }
+      var vel = Math.abs(cam.tx - (motionBlurState.x || cam.tx)) + Math.abs(cam.tz - (motionBlurState.z || cam.tz));
+      motionBlurState.x = cam.tx; motionBlurState.z = cam.tz;
+      var fast = vel > 9;
+      var base = cfgNow.colorGrade || '';
+      var blurCss = fast ? (base ? base + ' blur(0.7px)' : 'blur(0.7px)') : base;
+      if (renderer.domElement.style.filter !== blurCss) renderer.domElement.style.filter = blurCss;
+    })();
     updateDangerOverlay(rawDt);
     updateRadialMenuPosition();
     updateWorldOverlay();

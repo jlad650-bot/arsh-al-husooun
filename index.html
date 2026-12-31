@@ -146,7 +146,7 @@
       <div class="top-minimap-slot">
         <div id="top-minimap-card" class="top-minimap-card" role="button" tabindex="0" aria-expanded="false" aria-label="خريطة العالم المصغرة — اضغط لإظهار أزرار الانتقال">
           <canvas id="minimap-canvas" width="260" height="156"></canvas>
-          <span class="minimap-live-pill" id="minimap-zoom-tag">10,000 قلعة ▾</span>
+          <span class="minimap-live-pill" id="minimap-zoom-tag" aria-hidden="true"></span>
         </div>
         <div id="minimap-nav-pop" class="minimap-nav-pop hidden" role="group" aria-label="خيارات الانتقال">
           <button id="btn-jump-capital" class="jump-btn" type="button" title="العودة للعاصمة">👑 العاصمة</button>
@@ -308,10 +308,7 @@
       <div class="loadout-tabs" id="loadout-tabs"></div>
 
       <!-- Hero Silhouette Surrounded by 6 Color-Coded Rarity Slots -->
-      <div class="equip-currency-bar">
-        <span class="eq-cur-pill gold">🪙 <strong id="eq-gold-val">200</strong></span>
-        <span class="eq-cur-pill gem">💎 <strong id="eq-gems-val">0</strong> <small>جواهر تطوير</small></span>
-      </div>
+      <!-- v4.9.0: gold/gems pills above the hero removed per user request (balances live in the main HUD) -->
 
       <!-- Graphics Quality Preset Switcher (Zero Main-HUD Clutter) -->
       <div class="gfx-quality-row" role="group" aria-label="جودة الرسوميات">
