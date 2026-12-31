@@ -239,6 +239,10 @@
 
     // Procedural anti-repetition world-space soil/grass variation + rocky cliff slope shader!
     mat.onBeforeCompile = function (shader) {
+      mat.userData.shaderRef = shader;
+      shader.uniforms.uTerrTime = { value: 0 };
+      shader.uniforms.uSandSim = { value: 0 };
+      shader.uniforms.uVolFog = { value: 0 };
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vTerrWPos;\nvarying vec3 vTerrWNrm;')
         .replace(
@@ -246,7 +250,7 @@
           '#include <begin_vertex>\nvTerrWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvTerrWNrm = normalize(mat3(modelMatrix) * objectNormal);'
         );
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vTerrWPos;\nvarying vec3 vTerrWNrm;')
+        .replace('#include <common>', '#include <common>\nvarying vec3 vTerrWPos;\nvarying vec3 vTerrWNrm;\nuniform float uTerrTime;\nuniform float uSandSim;\nuniform float uVolFog;')
         .replace(
           '#include <map_fragment>',
           [
@@ -259,6 +263,20 @@
             'float n3 = sin(vTerrWPos.x * 0.39 + vTerrWPos.z * 0.33);',
             'float microVar = (n1 * 0.05 * tMed + n2 * 0.038 * tFine + n3 * 0.02 * tFine * tFine);',
             'diffuseColor.rgb *= (1.0 + microVar);',
+            ' // v4.10.0 SAND SIMULATION (animated): wind-blown ripple fronts + drifting grain sparkle on low flat desert (gated by uSandSim, distance-faded)',
+            'float sandFlat = smoothstep(0.86, 0.97, clamp(vTerrWNrm.y, 0.0, 1.0)) * (1.0 - smoothstep(2.2, 6.5, vTerrWPos.y));',
+            'float sandWarm = smoothstep(0.55, 0.85, (diffuseColor.r - diffuseColor.b));',
+            'float sandZone = sandFlat * sandWarm * uSandSim * tMed;',
+            'float ripplePhase = (vTerrWPos.x * 0.62 + vTerrWPos.z * 0.38) * 1.35 - uTerrTime * (1.1 + uSandSim * 0.9);',
+            'float ripple = sin(ripplePhase + n1 * 2.2) * 0.5 + 0.5;',
+            'float rippleSharp = pow(ripple, 3.0);',
+            'diffuseColor.rgb *= (1.0 - rippleSharp * 0.10 * sandZone);',
+            'diffuseColor.rgb += vec3(0.16, 0.11, 0.04) * rippleSharp * sandZone;',
+            'float grainCellX = floor(vTerrWPos.x * 1.7 + uTerrTime * 0.7);',
+            'float grainCellZ = floor(vTerrWPos.z * 1.7 + uTerrTime * 0.25);',
+            'float grainHash = fract(sin(grainCellX * 127.1 + grainCellZ * 311.7) * 43758.5453);',
+            'float grainSparkle = step(0.94, grainHash) * sandZone * tFine;',
+            'diffuseColor.rgb += vec3(0.22, 0.17, 0.07) * grainSparkle;',
             ' // v4.9.0 procedural value-noise octaves (hash-based) + slope/concavity AO shading',
             'vec2 vnc = vTerrWPos.xz * 0.045;',
             'vec2 vnCell = floor(vnc); vec2 vnF = fract(vnc); vec2 vnU = vnF * vnF * (3.0 - 2.0 * vnF);',
@@ -622,8 +640,13 @@
       normalMap: (rockTexPack && rockTexPack.normalMap) || null,
       normalScale: new THREE.Vector2(0.6, 0.6),
       roughnessMap: (rockTexPack && rockTexPack.roughnessMap) || null,
+      // v4.10.0 displacement map: sculpted cliff silhouettes bulge along strata/fractures on High/Ultra (scale gated by quality)
+      displacementMap: (rockTexPack && rockTexPack.displacementMap) || null,
+      displacementScale: 0,
+      displacementBias: -0.18,
       gradientMap: getToonRamp(3),
     });
+    if (global.WorldBuilder) global.WorldBuilder.registerDisplacementMat(rockMat, 0.55);
     var mossRockMat = new THREE.MeshToonMaterial({
       color: '#4fc96a',
       gradientMap: getToonRamp(3),
@@ -1763,7 +1786,20 @@
     }
 
     if (rockSpots.length) {
-      var rockMat = new THREE.MeshToonMaterial({ color: '#ffffff', gradientMap: getToonRamp(3) });
+      // v4.10.0: scattered rocks get the strata height as displacement (High/Ultra) so their silhouettes look carved, not smooth blobs
+      var rockMat = new THREE.MeshToonMaterial({
+        color: '#ffffff', gradientMap: getToonRamp(3),
+        map: (rockTexPack && rockTexPack.map) || null,
+        bumpMap: (rockTexPack && rockTexPack.bumpMap) || null,
+        bumpScale: 0.5,
+        normalMap: (rockTexPack && rockTexPack.normalMap) || null,
+        normalScale: new THREE.Vector2(0.55, 0.55),
+        roughnessMap: (rockTexPack && rockTexPack.roughnessMap) || null,
+        displacementMap: (rockTexPack && rockTexPack.displacementMap) || null,
+        displacementScale: 0,
+        displacementBias: -0.15,
+      });
+      if (global.WorldBuilder) global.WorldBuilder.registerDisplacementMat(rockMat, 0.45);
       var rocks = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1.22, 0), rockMat, rockSpots.length);
       rocks.castShadow = true; rocks.receiveShadow = true;
       shadowCasters.push(rocks);
@@ -2922,5 +2958,22 @@
     createArmyFormation: createArmyFormation,
     createRouteRibbon: createRouteRibbon,
     createTargetHexOutline: createTargetHexOutline,
+    // v4.10.0: central displacement control — every registered rock material bulges along its height map by this scale (0 = off on Low/Medium)
+    _displacementMats: [],
+    registerDisplacementMat: function (m, baseScale) {
+      if (!m) return m;
+      m.userData = m.userData || {};
+      m.userData._dispBase = (typeof baseScale === 'number') ? baseScale : 0.55;
+      if (global.WorldBuilder._displacementMats.indexOf(m) < 0) global.WorldBuilder._displacementMats.push(m);
+      return m;
+    },
+    setDisplacementScale: function (k) {
+      var mats = global.WorldBuilder._displacementMats || [];
+      for (var i = 0; i < mats.length; i++) {
+        var m = mats[i];
+        m.displacementScale = (m.userData && typeof m.userData._dispBase === 'number' ? m.userData._dispBase : 0.55) * (k || 0);
+        m.needsUpdate = true;
+      }
+    },
   };
 })(window);

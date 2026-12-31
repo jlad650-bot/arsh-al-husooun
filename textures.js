@@ -376,6 +376,8 @@
       normalMap: pbrRock.normalMap,
       roughnessMap: pbrRock.roughnessMap,
       aoMap: pbrRock.aoMap,
+      // v4.10.0 displacement source: same height canvas (linear) so rock silhouettes can bulge/cave along strata & fractures
+      displacementMap: makeTexture(bmp, 1.25, 1.05, false),
     };
   }
 

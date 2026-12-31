@@ -142,16 +142,11 @@
         <span class="avatar-caption">العتاد</span>
       </div>
 
-      <!-- Top-Left: Always-Visible Live Compact World Minimap (Tap toggles 3 jump buttons!) -->
+      <!-- Top-Left: Always-Visible Live Compact World Minimap (v4.10.0: no popover options inside the minimap; tap = go to tapped place) -->
       <div class="top-minimap-slot">
-        <div id="top-minimap-card" class="top-minimap-card" role="button" tabindex="0" aria-expanded="false" aria-label="خريطة العالم المصغرة — اضغط لإظهار أزرار الانتقال">
+        <div id="top-minimap-card" class="top-minimap-card" role="button" tabindex="0" aria-label="خريطة العالم المصغرة — اضغط للانتقال إلى المكان المضغوط واسحب للتنقل">
           <canvas id="minimap-canvas" width="260" height="156"></canvas>
           <span class="minimap-live-pill" id="minimap-zoom-tag" aria-hidden="true"></span>
-        </div>
-        <div id="minimap-nav-pop" class="minimap-nav-pop hidden" role="group" aria-label="خيارات الانتقال">
-          <button id="btn-jump-capital" class="jump-btn" type="button" title="العودة للعاصمة">👑 العاصمة</button>
-          <button id="btn-jump-front" class="jump-btn" type="button" title="الانتقال للجبهة">⚔️ الجبهة</button>
-          <button id="btn-jump-world" class="jump-btn" type="button" title="عرض القارة كاملة">🗺️ القارة</button>
         </div>
       </div>
     </div>

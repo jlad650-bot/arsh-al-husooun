@@ -341,13 +341,14 @@
   /* ---- Graphics Quality Presets (Low / Medium / High / Ultra — persisted in localStorage) ---- */
   var GFX_KEY = 'arsh_gfx_quality_v1';
   var GFX_PRESETS = {
-    // v4.9.0 technique gates: pbrMaps (normal/rough/AO sampling), softShadowRadius, volumetric, sss (foliage), motionBlur+colorGrade (canvas filter), hdriSky boost
-    low:    { label: 'منخفض', dprMax: 1.0,  shadows: false, shadowSize: 512,  envShadows: false, shadowRange: 110, drawDist: 4600,  fogScale: 1.45, treeDensity: 0.45, grassDensity: 0.25,  flowerDensity: 0.0,  reedDensity: 0.25, cloudDensity: 0.25, mistDensity: 0.0,  motes: 6,  windStrength: 0.45, bumpScale: 0.22, specBoost: 0.85, pbrMaps: false, shadowRadius: 0, volumetric: 0.0, sssStrength: 0.0, motionBlur: false, colorGrade: '', hdriBoost: 0.0 },
-    medium: { label: 'متوسط', dprMax: 1.25, shadows: false, shadowSize: 512,  envShadows: false, shadowRange: 125, drawDist: 7200,  fogScale: 1.15, treeDensity: 0.72, grassDensity: 0.55, flowerDensity: 0.30, reedDensity: 0.55, cloudDensity: 0.55, mistDensity: 0.45, motes: 16, windStrength: 0.8,  bumpScale: 0.32, specBoost: 1.10, pbrMaps: false, shadowRadius: 0, volumetric: 0.0, sssStrength: 0.0, motionBlur: false, colorGrade: '', hdriBoost: 0.0 },
-    high:   { label: 'عالي',  dprMax: 1.75, shadows: true,  shadowSize: 1024, envShadows: true,  shadowRange: 150, drawDist: 10500, fogScale: 1.0,  treeDensity: 1.0,  grassDensity: 0.85, flowerDensity: 0.70, reedDensity: 0.85, cloudDensity: 0.80, mistDensity: 0.80, motes: 36, windStrength: 1.0,  bumpScale: 0.50, specBoost: 1.35, pbrMaps: true, shadowRadius: 4, volumetric: 0.55, sssStrength: 0.7, motionBlur: true, colorGrade: 'saturate(1.06) contrast(1.03)', hdriBoost: 0.6 },
-    ultra:  { label: 'فائق',  dprMax: 2.0,  shadows: true,  shadowSize: 2048, envShadows: true,  shadowRange: 220, drawDist: 14500, fogScale: 0.78, treeDensity: 1.0,  grassDensity: 1.0,  flowerDensity: 1.0,  reedDensity: 1.0,  cloudDensity: 1.0,  mistDensity: 1.0,  motes: 64, windStrength: 1.25, bumpScale: 0.66, specBoost: 1.65, pbrMaps: true, shadowRadius: 7, volumetric: 1.0, sssStrength: 1.0, motionBlur: true, colorGrade: 'saturate(1.10) contrast(1.05)', hdriBoost: 1.0 },
+    // v4.9.0+v4.10.0 technique gates: pbrMaps, softShadowRadius, volumetric, sss, motionBlur+colorGrade, hdriSky boost, displacement (rock silhouettes), sandSim (animated desert ripples), volFog (height-fog density)
+    low:    { label: 'منخفض', dprMax: 1.0,  shadows: false, shadowSize: 512,  envShadows: false, shadowRange: 110, drawDist: 4600,  fogScale: 1.45, treeDensity: 0.45, grassDensity: 0.25,  flowerDensity: 0.0,  reedDensity: 0.25, cloudDensity: 0.25, mistDensity: 0.0,  motes: 6,  windStrength: 0.45, bumpScale: 0.22, specBoost: 0.85, pbrMaps: false, shadowRadius: 0, volumetric: 0.0, sssStrength: 0.0, motionBlur: false, colorGrade: '', hdriBoost: 0.0, displacement: 0.0, sandSim: 0.0, volFog: 0.0 },
+    medium: { label: 'متوسط', dprMax: 1.25, shadows: false, shadowSize: 512,  envShadows: false, shadowRange: 125, drawDist: 7200,  fogScale: 1.15, treeDensity: 0.72, grassDensity: 0.55, flowerDensity: 0.30, reedDensity: 0.55, cloudDensity: 0.55, mistDensity: 0.45, motes: 16, windStrength: 0.8,  bumpScale: 0.32, specBoost: 1.10, pbrMaps: false, shadowRadius: 0, volumetric: 0.0, sssStrength: 0.0, motionBlur: false, colorGrade: '', hdriBoost: 0.0, displacement: 0.0, sandSim: 0.35, volFog: 0.35 },
+    high:   { label: 'عالي',  dprMax: 1.75, shadows: true,  shadowSize: 1024, envShadows: true,  shadowRange: 150, drawDist: 10500, fogScale: 1.0,  treeDensity: 1.0,  grassDensity: 0.85, flowerDensity: 0.70, reedDensity: 0.85, cloudDensity: 0.80, mistDensity: 0.80, motes: 36, windStrength: 1.0,  bumpScale: 0.50, specBoost: 1.35, pbrMaps: true, shadowRadius: 4, volumetric: 0.55, sssStrength: 0.7, motionBlur: true, colorGrade: 'saturate(1.06) contrast(1.03)', hdriBoost: 0.6, displacement: 0.55, sandSim: 0.75, volFog: 0.7 },
+    ultra:  { label: 'فائق',  dprMax: 2.0,  shadows: true,  shadowSize: 2048, envShadows: true,  shadowRange: 220, drawDist: 14500, fogScale: 0.78, treeDensity: 1.0,  grassDensity: 1.0,  flowerDensity: 1.0,  reedDensity: 1.0,  cloudDensity: 1.0,  mistDensity: 1.0,  motes: 64, windStrength: 1.25, bumpScale: 0.66, specBoost: 1.65, pbrMaps: true, shadowRadius: 7, volumetric: 1.0, sssStrength: 1.0, motionBlur: true, colorGrade: 'saturate(1.10) contrast(1.05)', hdriBoost: 1.0, displacement: 1.0, sandSim: 1.0, volFog: 1.0 },
   };
   var gfxQuality = 'high';
+  var volFogScale = 0; // v4.10.0 volumetric height-fog strength by quality (set in applyGraphicsQuality)
   try {
     var savedGfx = localStorage.getItem(GFX_KEY);
     if (savedGfx && GFX_PRESETS[savedGfx]) gfxQuality = savedGfx;
@@ -402,6 +403,15 @@
     }
     // v4.9.0 color grade: subtle CSS grade on the WebGL canvas (High/Ultra); cleared on Low/Medium
     if (renderer && renderer.domElement) renderer.domElement.style.filter = cfg.colorGrade || '';
+    // v4.10.0: displacement scale (rock/mountain silhouettes, High/Ultra), animated sand ripples (desert), height-volumetric fog boost
+    if (window.WorldBuilder && window.WorldBuilder.setDisplacementScale) window.WorldBuilder.setDisplacementScale(cfg.displacement || 0);
+    if (terrainMesh && terrainMesh.material && terrainMesh.material.userData && terrainMesh.material.userData.shaderRef) {
+      var tsh = terrainMesh.material.userData.shaderRef;
+      if (tsh.uniforms.uSandSim) tsh.uniforms.uSandSim.value = cfg.sandSim || 0;
+      if (tsh.uniforms.uVolFog) tsh.uniforms.uVolFog.value = cfg.volFog || 0;
+    }
+    if (scene.fog && scene.fog.isFogExp2) scene.fog.userData = scene.fog.userData || {};
+    volFogScale = cfg.volFog || 0;
 
     camera.far = cfg.drawDist;
     camera.updateProjectionMatrix();
@@ -881,7 +891,9 @@
     // Smoothly transition fog density across dist 320 -> 920 (eliminates instant 4.3x fog flash!)
     var fogT = Math.max(0, Math.min(1, (cam.dist - 320) / 600));
     fogT = fogT * fogT * (3 - 2 * fogT);
-    scene.fog.density = (0.00024 + (0.000055 - 0.00024) * fogT) * cfgF.fogScale;
+    // v4.10.0 volumetric height-fog approximation: denser low mist banks on Medium+ (volFogScale), faded at very far zoom so the world stays readable
+    var volF = 1 + ((typeof volFogScale === 'number' ? volFogScale : 0) * 0.85) * (1 - fogT * 0.55);
+    scene.fog.density = (0.00024 + (0.000055 - 0.00024) * fogT) * cfgF.fogScale * volF;
     farCastles.capBeams.visible = cam.dist > (farCastles.capBeams.visible ? 175 : 215);
     if (minimapZoomTag) {
       // v4.9.0: '10,000 قلعة' label removed from the minimap per user request; world-mode hint stays.
@@ -930,16 +942,11 @@
     setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 1320);
   }
 
-  /* ---- Always-Visible Top Minimap Quick-Jump Popover Helper ---- */
+  /* ---- Always-Visible Top Minimap Helper (v4.10.0: popover removed; tap jumps, drag pans) ---- */
   function setMinimapOpen(open) {
-    state.minimapOpen = !!open && state.mode === 'playing';
+    state.minimapOpen = false; // kept for debug/compat; the 3-option popover no longer exists
     if (minimapNavPop) minimapNavPop.classList.toggle('hidden', !state.minimapOpen);
     if (topMinimapCard) topMinimapCard.setAttribute('aria-expanded', state.minimapOpen ? 'true' : 'false');
-    if (state.minimapOpen) {
-      state.radialId = -1;
-      updateRadialMenuPosition();
-      renderMinimap();
-    }
   }
 
   /* ---- 10-Second Animated Intro & Loading Screen Controller ---- */
@@ -2469,7 +2476,7 @@
     clampCamTarget();
   }, { passive: false });
 
-  /* ---- Minimap Tap (Toggle 3 Jump Buttons) vs Drag (Pan Camera) ---- */
+  /* ---- Minimap: v4.10.0 tap = jump to tapped place (no options popover inside minimap), drag = pan camera ---- */
   var draggingMini = false;
   var miniMoved = false;
   var miniDownX = 0, miniDownY = 0;
@@ -2492,7 +2499,7 @@
     topMinimapCard.addEventListener('keydown', function (e) {
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
-        setMinimapOpen(!state.minimapOpen);
+        jumpFromMinimap(e.clientX || miniDownX, e.clientY || miniDownY);
         audio.click();
       }
     });
@@ -2507,18 +2514,13 @@
   window.addEventListener('pointerup', function () {
     if (!draggingMini) return;
     if (!miniMoved) {
-      setMinimapOpen(!state.minimapOpen);
+      // v4.10.0: a tap on the minimap now jumps straight to the tapped place (the 3 popover options were removed).
+      jumpFromMinimap(miniDownX, miniDownY);
       audio.click();
     }
     draggingMini = false;
   });
   window.addEventListener('pointercancel', function () { draggingMini = false; });
-  document.addEventListener('pointerdown', function (e) {
-    if (!state.minimapOpen) return;
-    if (topMinimapCard && topMinimapCard.contains(e.target)) return;
-    if (minimapNavPop && minimapNavPop.contains(e.target)) return;
-    setMinimapOpen(false);
-  });
 
   worldPinsLayer.addEventListener('click', function (e) {
     var btn = e.target.closest('.world-pin[data-cap-id]');
@@ -2526,6 +2528,14 @@
     e.stopPropagation();
     var cid = Number(btn.dataset.capId);
     if (cid < 0) return;
+    // v4.10.0: tapping YOUR capital pin flies the camera home (close-up) instead of only opening a radial menu in world view.
+    if (cid === (continent.capitalIndices[CG.OWNER_PLAYER] || 0)) {
+      cam.goalTx = continent.x[cid]; cam.goalTz = continent.z[cid]; cam.goalDist = 82;
+      state.selectedId = cid; state.radialId = -1;
+      clampCamTarget(); audio.select(); refreshLOD(true); updateHUD(); updateCapitalMarker();
+      showToast('عدت إلى عاصمتك 👑');
+      return;
+    }
     state.radialId = cid;
     if (continent.owner[cid] === CG.OWNER_PLAYER) state.selectedId = cid;
     else state.targetId = cid;
@@ -2533,6 +2543,30 @@
     refreshLOD(true);
     updateRadialMenuPosition();
     updateHUD();
+  });
+  // v4.10.0: touch taps often start a camera drag and swallow the later click, so fire the player-capital pin on pointerdown too.
+  worldPinsLayer.addEventListener('pointerdown', function (e) {
+    var btn = e.target && e.target.closest ? e.target.closest('.world-pin[data-cap-id]') : null;
+    if (!btn) return;
+    var cid = Number(btn.dataset.capId);
+    if (cid !== (continent.capitalIndices[CG.OWNER_PLAYER] || 0)) return;
+    e.stopPropagation(); e.preventDefault();
+    cam.goalTx = continent.x[cid]; cam.goalTz = continent.z[cid]; cam.goalDist = 82;
+    state.selectedId = cid; state.radialId = -1;
+    clampCamTarget(); audio.select(); refreshLOD(true); updateHUD(); updateCapitalMarker();
+    showToast('عدت إلى عاصمتك 👑');
+  });
+  // v4.10.0 fallback: some touches deliver pointerup without a usable click on the pin button.
+  worldPinsLayer.addEventListener('pointerup', function (e) {
+    var btn = e.target && e.target.closest ? e.target.closest('.world-pin[data-cap-id]') : null;
+    if (!btn) return;
+    var cid = Number(btn.dataset.capId);
+    if (cid !== (continent.capitalIndices[CG.OWNER_PLAYER] || 0)) return;
+    e.stopPropagation();
+    cam.goalTx = continent.x[cid]; cam.goalTz = continent.z[cid]; cam.goalDist = 82;
+    state.selectedId = cid; state.radialId = -1;
+    clampCamTarget(); audio.select(); refreshLOD(true); updateHUD(); updateCapitalMarker();
+    showToast('عدت إلى عاصمتك 👑');
   });
 
   /* ---- UI Button Bindings ---- */
@@ -2546,8 +2580,9 @@
     });
   }
   if (capitalMarker) {
-    capitalMarker.addEventListener('click', function (e) {
-      e.stopPropagation();
+    // v4.10.0: fire on pointerdown too (capture) so a touch that starts a camera drag still returns home reliably.
+    var capitalGoHome = function (e) {
+      if (e) { e.stopPropagation(); e.preventDefault(); }
       var capId = continent.capitalIndices[CG.OWNER_PLAYER] || 0;
       cam.goalTx = continent.x[capId];
       cam.goalTz = continent.z[capId];
@@ -2560,37 +2595,15 @@
       refreshLOD(true);
       updateHUD();
       updateCapitalMarker();
+    };
+    capitalMarker.addEventListener('pointerdown', capitalGoHome, true);
+    capitalMarker.addEventListener('click', function (e) {
+      e.stopPropagation();
+      capitalGoHome(e);
     });
   }
 
-  document.getElementById('btn-jump-capital').addEventListener('click', function () {
-    var capId = continent.capitalIndices[CG.OWNER_PLAYER] || 0;
-    cam.goalTx = continent.x[capId]; cam.goalTz = continent.z[capId]; cam.goalDist = 82; clampCamTarget(); audio.click();
-    setMinimapOpen(false);
-  });
-  document.getElementById('btn-jump-front').addEventListener('click', function () {
-    var found = continent.capitalIndices[CG.OWNER_PLAYER] || 0;
-    for (var i = 0; i < 400; i++) {
-      var rid = Math.floor(Math.random() * TOTAL);
-      if (continent.owner[rid] !== CG.OWNER_PLAYER) continue;
-      var nbrs = continent.neighborIds.subarray(continent.neighborOffsets[rid], continent.neighborOffsets[rid + 1]);
-      for (var k = 0; k < nbrs.length; k++) {
-        if (continent.owner[nbrs[k]] !== CG.OWNER_PLAYER) { found = rid; break; }
-      }
-      if (found) break;
-    }
-    cam.goalTx = continent.x[found]; cam.goalTz = continent.z[found]; cam.goalDist = 64; clampCamTarget(); audio.click();
-    cam.goalTx = continent.x[found]; cam.goalTz = continent.z[found]; cam.goalDist = 82; clampCamTarget(); audio.click();
-    setMinimapOpen(false);
-    showToast('الانتقال إلى خط الجبهة');
-  });
-  document.getElementById('btn-jump-world').addEventListener('click', function () {
-    var capId = continent.capitalIndices[CG.OWNER_PLAYER] || 0;
-    if (cam.goalDist > 1200) { cam.goalTx = continent.x[capId]; cam.goalTz = continent.z[capId]; cam.goalDist = 82; }
-    else { cam.goalTx = 0; cam.goalTz = 0; cam.goalDist = getWorldOverviewDist(); }
-    clampCamTarget(); audio.click();
-    setMinimapOpen(false);
-  });
+  // v4.10.0: the three minimap popover jump buttons (العاصمة/الجبهة/القارة) were removed from inside the minimap per user request.
 
   dangerAlert.addEventListener('click', function () {
     var tid = state.dangerTargetId;
@@ -3519,6 +3532,13 @@
     clockT += rawDt;
 
     oceanObj.material.uniforms.uTime.value = clockT;
+    // v4.10.0 terrain sand simulation: advance time + sync quality values every frame (shader may compile after applyGraphicsQuality)
+    if (terrainMesh && terrainMesh.material && terrainMesh.material.userData && terrainMesh.material.userData.shaderRef) {
+      var terrSh = terrainMesh.material.userData.shaderRef;
+      if (terrSh.uniforms.uTerrTime) terrSh.uniforms.uTerrTime.value = clockT;
+      if (terrSh.uniforms.uSandSim) terrSh.uniforms.uSandSim.value = (GFX_PRESETS[gfxQuality] || {}).sandSim || 0;
+      if (terrSh.uniforms.uVolFog) terrSh.uniforms.uVolFog.value = volFogScale || 0;
+    }
     applyDayNight(rawDt);
     natureObj.update(clockT, sunDir);
     cloudsObj.update(rawDt, curCloudHex, curNightAmt, clockT, cam.dist);
@@ -4078,6 +4098,30 @@
     toggleMinimap: function (open) {
       setMinimapOpen(open);
       return state.minimapOpen;
+    },
+    getMinimapState: function () {
+      var pop = document.getElementById('minimap-nav-pop');
+      var card = document.getElementById('top-minimap-card');
+      return {
+        hasPopover: !!pop,
+        jumpButtons: document.querySelectorAll('#btn-jump-capital,#btn-jump-front,#btn-jump-world').length,
+        minimapOpen: state.minimapOpen,
+        zoomTagText: minimapZoomTag ? minimapZoomTag.textContent : '',
+        cardLabel: card ? card.getAttribute('aria-label') : '',
+        camTx: Math.round(cam.tx), camTz: Math.round(cam.tz), camDist: Math.round(cam.dist),
+        goalTx: Math.round(cam.goalTx), goalTz: Math.round(cam.goalTz), goalDist: Math.round(cam.goalDist),
+      };
+    },
+    getFogState: function () {
+      var f = scene.fog;
+      return {
+        type: f && f.isFogExp2 ? 'FogExp2' : (f && f.isFog ? 'Fog' : 'none'),
+        density: f ? Number((f.density || 0).toFixed(6)) : 0,
+        volumetric: (GFX_PRESETS[gfxQuality] || {}).volumetric || 0,
+        sandSim: (GFX_PRESETS[gfxQuality] || {}).sandSim || 0,
+        displacement: (GFX_PRESETS[gfxQuality] || {}).displacement || 0,
+        quality: gfxQuality,
+      };
     },
     triggerEnemyWarning: function (isScout) {
       var eid = continent.capitalIndices[CG.OWNER_CRIMSON];
