@@ -4,10 +4,10 @@
 
 # عرش الحصون — قارة الـ 10,000 قلعة
 
-**الإصدار:** `v4.1.0 Online` (`versionCode: 28`)  
+**الإصدار:** `v4.2.0 Online` (`versionCode: 29`)  
 لعبة استراتيجية ثلاثية الأبعاد بطابع كرتوني متماسك (Cel-Shaded / 3D Cartoon) بالوقت الفعلي وباللغة العربية (RTL)، مبنية باستخدام Three.js وتعمل مباشرة على المتصفح أو كتطبيق أندرويد، مع **خادم أونلاين حي** للعب الجماعي الحقيقي.
 
-[**تحميل ملف APK (الإصدار v4.1.0)**](https://github.com/jlad650-bot/arsh-al-husooun/releases/tag/v4.1.0) • [**رابط الويب (GitHub Pages)**](https://jlad650-bot.github.io/arsh-al-husooun/) • [**سياسة الخصوصية**](https://github.com/jlad650-bot/arsh-al-husooun/blob/main/PRIVACY.md) • [**الخادم الحي**](https://arsh-al-husooun-online.arsh-al-husooun.workers.dev/)
+[**تحميل ملف APK (الإصدار v4.2.0)**](https://github.com/jlad650-bot/arsh-al-husooun/releases/tag/v4.2.0) • [**رابط الويب (GitHub Pages)**](https://jlad650-bot.github.io/arsh-al-husooun/) • [**سياسة الخصوصية**](https://github.com/jlad650-bot/arsh-al-husooun/blob/main/PRIVACY.md) • [**الخادم الحي**](https://arsh-al-husooun-online.arsh-al-husooun.workers.dev/)
 
 </div>
 
@@ -16,6 +16,10 @@
 ## نظرة عامة
 
 في **عرش الحصون** تقود **مملكة العز** لبسط السيطرة على **خريطة عالم حقيقية** تضم **10,000 قلعة**، و**16 نهراً**، و**20 مجموعة جبلية متفرقة**، و**4,702 شجرة**، و**86 جسراً** تربط القارات وتعبر البحار والأنهار، في مواجهة لاعبين حقيقيين عبر الإنترنت.
+
+## الجديد في الإصدار v4.2.0 Online
+- **شجر أغنى:** بلوط بخمس كتل خضراء وغصن مائل وإبراز شمسي، صنوبر بأربع طبقات مع قمم مدببة وقبعات ثلجية، سرو مدبّب الطرف، نخيل بسعف أعمق وعناقيد تمر ذهبية، شجيرات بطبقتين وتوت أحمر، وعشب أكثف وأطول.
+- **ماء أجمل:** بحر بخمس درجات لونية كرتونية مع بريق نجوم ومسار شمس ذهبي ورغوة دانتيل على الشاطئ، أنهار ببريق متدفق ورغوة منجرفة، وشلالات بستارة أغنى ومسابح رغوية أوسع.
 
 ## الجديد في الإصدار v4.1.0 Online
 - **ترقية جرافيك كرتونية شاملة:** خريطة تضاريس مخبوزة بدقة 3072px، رمال ذهبية غنية الحبيبات، نخيل متهدل بجذوع مجزأة، صخور دافئة الأوجه، خرائط Bump على الحجر والأسقف، قلاع بعيدة بأسقف مخروطية، وإضاءة Toon أكثر سطوعاً مع إعدادات Low/Medium/High/Ultra.
@@ -77,7 +81,7 @@ python3 -m http.server 8000
 
 يتوفر ملف APK الموقّع للإصدار `v4.0.0` (`versionCode: 27`) ضمن مرفقات الإصدار:
 
-- **صفحة الإصدار:** [Release v4.0.0](https://github.com/jlad650-bot/arsh-al-husooun/releases/tag/v4.1.0)
+- **صفحة الإصدار:** [Release v4.0.0](https://github.com/jlad650-bot/arsh-al-husooun/releases/tag/v4.2.0)
 - **التحميل المباشر:** [Arsh-Al-Husooun.apk](https://github.com/jlad650-bot/arsh-al-husooun/releases/download/v4.0.0/Arsh-Al-Husooun.apk)
 - **الحجم:** `1,681,493` بايت (~1.60 ميجابايت)
 - **بصمة SHA-256:** `87c7a7c5f434218e4d4735f7c935c98a8bbb27f9a76147403a62f3c200b01771`

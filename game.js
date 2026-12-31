@@ -3658,6 +3658,18 @@
     getWaterfallSites: function () {
       return waterfallsObj && waterfallsObj.sites ? waterfallsObj.sites : [];
     },
+    focusWater: function () {
+      var sites = waterfallsObj && waterfallsObj.sites ? waterfallsObj.sites : [];
+      var site = sites[2] || sites[0];
+      if (!site) return null;
+      var cx = site.x + site.dirX * 26;
+      var cz = site.z + site.dirZ * 26;
+      cam.tx = cam.goalTx = cx;
+      cam.tz = cam.goalTz = cz;
+      cam.dist = cam.goalDist = 150;
+      refreshLOD(true); updateCamera(0.016); updateRadialMenuPosition(); renderer.render(scene, camera);
+      return { x: site.x, z: site.z, dirX: site.dirX, dirZ: site.dirZ, fallH: site.fallH };
+    },
     getWaterfallOffsetY: function () {
       return texPack.waterfall ? Number(texPack.waterfall.offset.y.toFixed(4)) : null;
     },

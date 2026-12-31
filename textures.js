@@ -329,6 +329,20 @@
     ctx.fillStyle = bg;
     ctx.fillRect(0, 0, w, h);
 
+    // Deep cyan side veins for extra volume in the falling sheet
+    for (var vI = 0; vI < 26; vI++) {
+      var vx = rand() * w;
+      var vy = rand() * h;
+      var vlen = 90 + rand() * 220;
+      var vlw = 4 + rand() * 8;
+      for (var voy = -1; voy <= 1; voy++) {
+        var vsy = vy + voy * h;
+        if (vsy > h || vsy + vlen < 0) continue;
+        roundRectPath(ctx, vx - vlw * 0.5, vsy, vlw, vlen, vlw * 0.5);
+        ctx.fillStyle = 'rgba(14,150,225,0.55)';
+        ctx.fill();
+      }
+    }
     // Bold crisp white rounded cartoon water streaks (wrapped along Y)
     for (var i = 0; i < 72; i++) {
       var x = rand() * w;
@@ -344,6 +358,14 @@
         ctx.fillStyle = col;
         ctx.fill();
       }
+    }
+    // Tiny bright droplets sparkling inside the sheet
+    for (var dI = 0; dI < 260; dI++) {
+      var dx2 = rand() * w, dy2 = rand() * h;
+      ctx.fillStyle = rand() > 0.5 ? 'rgba(255,255,255,0.85)' : 'rgba(190,248,255,0.7)';
+      ctx.beginPath();
+      ctx.arc(dx2, dy2, 1.5 + rand() * 2.5, 0, Math.PI * 2);
+      ctx.fill();
     }
     return makeTexture(c, 1, 2, true);
   }

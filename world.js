@@ -298,9 +298,10 @@
         uSunDir: { value: sunDir.clone().normalize() },
         uSunColor: { value: new THREE.Color('#ffefc4') },
         uSkyRefl: { value: new THREE.Color('#5ca6de') },
-        uDeepColor: { value: new THREE.Color('#0c54ad') },
-        uMidColor: { value: new THREE.Color('#1484e0') },
-        uShallowColor: { value: new THREE.Color('#26e0e8') },
+        uDeepColor: { value: new THREE.Color('#0a4fa6') },
+        uMidColor: { value: new THREE.Color('#1280e2') },
+        uTurqColor: { value: new THREE.Color('#0ec9e8') },
+        uShallowColor: { value: new THREE.Color('#3ff0f0') },
         uFoamColor: { value: new THREE.Color('#f3fcff') },
         uFogColor: { value: new THREE.Color('#4ca4e8') },
         uNightAmt: { value: 0.0 },
@@ -323,6 +324,7 @@
         'uniform vec3 uSkyRefl;',
         'uniform vec3 uDeepColor;',
         'uniform vec3 uMidColor;',
+        'uniform vec3 uTurqColor;',
         'uniform vec3 uShallowColor;',
         'uniform vec3 uFoamColor;',
         'uniform vec3 uFogColor;',
@@ -333,7 +335,13 @@
         '  float w = swellFade * sin(p.x * 0.08 + uTime * 1.15) * cos(p.y * 0.07 - uTime * 0.9);',
         '  w += medFade * 0.45 * sin(p.x * 0.21 - p.y * 0.18 + uTime * 1.65);',
         '  w += fineFade * 0.25 * cos(p.x * 0.56 + p.y * 0.48 - uTime * 2.35);',
+        '  w += fineFade * 0.14 * sin(p.x * 1.35 - p.y * 1.15 + uTime * 3.4);',
         '  return w;',
+        '}',
+        'float hash12(vec2 p) {',
+        '  vec3 p3 = fract(vec3(p.xyx) * 0.1031);',
+        '  p3 += dot(p3, p3.yzx + 33.33);',
+        '  return fract((p3.x + p3.y) * p3.z);',
         '}',
         'void main() {',
         '  vec2 uv = (vWorldPos.xz / uSpan) + 0.5;',
@@ -352,12 +360,26 @@
         '  float fresnel = pow(1.0 - max(dot(nrm, viewDir), 0.0), 3.0);',
         '  // Crisp cel-shaded stepped cartoon water depth bands!',
         '  vec3 col = uDeepColor;',
-        '  col = mix(col, uMidColor, smoothstep(0.18, 0.21, h));',
-        '  col = mix(col, vec3(0.08, 0.62, 0.88), smoothstep(0.27, 0.30, h));',
-        '  col = mix(col, uShallowColor, smoothstep(0.32, 0.35, h));',
+        '  col = mix(col, uMidColor, smoothstep(0.16, 0.20, h));',
+        '  col = mix(col, vec3(0.05, 0.56, 0.94), smoothstep(0.23, 0.27, h));',
+        '  col = mix(col, uTurqColor, smoothstep(0.285, 0.32, h));',
+        '  col = mix(col, uShallowColor, smoothstep(0.335, 0.365, h));',
         '  col *= mix(1.0, 0.38, uNightAmt);',
         '  vec3 refl = mix(uSkyRefl, uSunColor, fresnel * 0.55);',
-        '  col = mix(col, refl, step(0.45, fresnel) * 0.26 * (1.0 - uNightAmt * 0.4));',
+        '  col = mix(col, refl, step(0.45, fresnel) * 0.30 * (1.0 - uNightAmt * 0.4));',
+        '  // Cartoon sparkle glints: tiny twinkling stars scattered on the waves!',
+        '  vec2 cell = floor(vWorldPos.xz * 0.22);',
+        '  float tw = sin(uTime * (2.2 + hash12(cell) * 2.6) + hash12(cell + 7.0) * 40.0);',
+        '  vec2 fc = fract(vWorldPos.xz * 0.22) - 0.5;',
+        '  float star = smoothstep(0.16, 0.0, length(fc)) * step(0.86, tw) * fineFade;',
+        '  col += uSunColor * star * 0.85;',
+        '  // Golden sun glitter path: warm dancing reflections toward the sun!',
+        '  vec3 sunDirN = normalize(uSunDir);',
+        '  vec2 toSun = normalize(sunDirN.xz + vec2(0.0001));',
+        '  vec2 rel = vWorldPos.xz - cameraPosition.xz;',
+        '  float along = dot(normalize(rel + vec2(0.0001)), toSun);',
+        '  float glitter = smoothstep(0.72, 0.97, along) * (0.35 + 0.65 * smoothstep(0.2, 0.9, abs(w0))) * medFade;',
+        '  col += uSunColor * glitter * 0.34 * (1.0 - uNightAmt * 0.55);',
         '  vec3 halfV = normalize(normalize(uSunDir) + viewDir);',
         '  float spec = pow(max(dot(nrm, halfV), 0.0), mix(20.0, 64.0, fineFade));',
         '  float toonGlint = smoothstep(0.55, 0.65, spec) * fineFade;',
@@ -365,7 +387,10 @@
         '  float shore = smoothstep(0.335, 0.368, h) * (1.0 - smoothstep(0.395, 0.43, h));',
         '  float rip = mix(0.75, 0.5 + 0.5 * sin(h * 130.0 - uTime * 2.5 + w0 * 1.6), medFade);',
         '  float foamBand = smoothstep(0.46, 0.54, shore * rip) + smoothstep(0.362, 0.382, h) * 0.72;',
-        '  col = mix(col, uFoamColor * mix(1.0, 0.62, uNightAmt), clamp(foamBand, 0.0, 0.96));',
+        '  // Lacy cartoon foam scallops hugging the shoreline!',
+        '  float lace = sin(atan(vWorldPos.z - cameraPosition.z, vWorldPos.x - cameraPosition.x) * 24.0 + h * 60.0) * 0.5 + 0.5;',
+        '  foamBand += smoothstep(0.355, 0.372, h) * (1.0 - smoothstep(0.385, 0.41, h)) * (0.35 + 0.65 * lace) * medFade * 0.55;',
+        '  col = mix(col, uFoamColor * mix(1.0, 0.62, uNightAmt), clamp(foamBand, 0.0, 0.97));',
         '  float distFade = clamp(length(vWorldPos.xz) / 4400.0, 0.0, 1.0);',
         '  col = mix(col, uFogColor, distFade * distFade * 0.72);',
         '  gl_FragColor = vec4(col, 1.0);',
@@ -425,9 +450,12 @@
         '  vec3 nrm = normalize(vec3(ripple * 0.24, 1.0, flow2 * 0.20));',
         '  vec3 viewDir = normalize(cameraPosition - vWorldPos);',
         '  float fresnel = pow(1.0 - max(dot(nrm, viewDir), 0.0), 2.6);',
-        '  vec3 shallow = vec3(0.24, 0.86, 1.0);',
-        '  vec3 deep = vec3(0.06, 0.56, 0.92);',
+        '  vec3 shallow = vec3(0.30, 0.92, 1.0);',
+        '  vec3 deep = vec3(0.05, 0.52, 0.94);',
         '  vec3 col = mix(deep, shallow, step(0.42, edge + ripple * 0.14));',
+        '  // Bright cartoon sparkle streaks racing along the flow!',
+        '  float spark = smoothstep(0.86, 0.99, sin(vUv.y * 46.0 - uTime * 5.2 + sin(vUv.x * 21.0) * 2.0)) * (1.0 - edge * 0.55);',
+        '  col += uSunColor * spark * 0.55 * (1.0 - uNightAmt * 0.5);',
         '  col *= mix(1.0, 0.42, uNightAmt);',
         '  col = mix(col, uSkyRefl, step(0.5, fresnel) * 0.25);',
         '  vec3 halfV = normalize(normalize(uSunDir) + viewDir);',
@@ -435,6 +463,8 @@
         '  col += uSunColor * spec * 0.55;',
         '  float foam = step(0.68, edge) * (0.65 + 0.35 * step(0.15, flow1));',
         '  foam += step(0.78, ripple) * 0.45;',
+        '  // Foam dashes drifting downstream near the banks!',
+        '  foam += smoothstep(0.62, 0.8, edge) * smoothstep(0.75, 0.95, sin(vUv.y * 30.0 - uTime * 4.0 + edge * 6.0)) * 0.5;',
         '  col = mix(col, vec3(0.96, 1.0, 1.0) * mix(1.0, 0.62, uNightAmt), clamp(foam, 0.0, 0.95));',
         '  gl_FragColor = vec4(col, alpha * 0.92);',
         '}',
@@ -519,7 +549,7 @@
     });
 
     var rockMat = new THREE.MeshToonMaterial({
-      color: '#95a5bd',
+      color: '#b3a58f',
       gradientMap: getToonRamp(3),
     });
     var mossRockMat = new THREE.MeshToonMaterial({
@@ -647,7 +677,7 @@
           '  vec3 deep = vec3(0.06, 0.46, 0.68);',
           '  vec3 turq = vec3(0.24, 0.84, 0.90);',
           '  vec3 col = mix(deep, turq, smoothstep(0.15, 0.78, d));',
-          '  float foam = (1.0 - smoothstep(0.0, 0.36, d)) * 0.88 + smoothstep(0.70, 0.98, ring) * (1.0 - smoothstep(0.2, 0.95, d)) * 0.52;',
+          '  float foam = (1.0 - smoothstep(0.0, 0.40, d)) * 0.95 + smoothstep(0.66, 0.98, ring) * (1.0 - smoothstep(0.18, 0.95, d)) * 0.62;',
           '  col = mix(col, vec3(0.95, 1.0, 1.0), clamp(foam, 0.0, 0.95));',
           '  col *= mix(1.0, 0.48, uNightAmt);',
           '  gl_FragColor = vec4(col, alpha);',
@@ -839,10 +869,13 @@
     var indices = [];
     var vBase = 0;
     var blades = [
-      { ang: 0.0, lean: 0.26, h: 1.08, w: 0.19 },
-      { ang: 2.08, lean: 0.30, h: 0.94, w: 0.17 },
-      { ang: 4.18, lean: 0.22, h: 1.18, w: 0.18 },
-      { ang: 1.05, lean: 0.36, h: 0.78, w: 0.16 },
+      { ang: 0.0, lean: 0.26, h: 1.28, w: 0.19 },
+      { ang: 2.08, lean: 0.30, h: 1.12, w: 0.17 },
+      { ang: 4.18, lean: 0.22, h: 1.38, w: 0.18 },
+      { ang: 1.05, lean: 0.36, h: 0.92, w: 0.16 },
+      // v4.2.0: two extra blades for a fuller, lusher tuft!
+      { ang: 3.14, lean: 0.32, h: 1.20, w: 0.17 },
+      { ang: 5.24, lean: 0.28, h: 1.02, w: 0.15 },
     ];
     for (var b = 0; b < blades.length; b++) {
       var bl = blades[b];
@@ -1191,10 +1224,15 @@
     function buildOakBatch(spots, crownHex, trunkHex) {
       if (!spots.length) return;
       var trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.20, 0.38, 1.85, 6), new THREE.MeshToonMaterial({ color: trunkHex, gradientMap: getToonRamp(3) }), spots.length);
+      // v4.2.0: angled branch stub reaching into the canopy for a natural silhouette!
+      var branch = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.09, 0.16, 1.5, 5), new THREE.MeshToonMaterial({ color: trunkHex, gradientMap: getToonRamp(3) }), spots.length);
       var crownMat = attachWindSway(new THREE.MeshToonMaterial({ color: '#ffffff', gradientMap: getToonRamp(3) }), windUniforms, 0.09, 1.65);
       var crownA = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1.22, 1), crownMat, spots.length);
       var crownB = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.88, 1), crownMat, spots.length);
       var crownC = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.78, 0), crownMat, spots.length);
+      // v4.2.0: fourth back puff + bright sunlit highlight puff for a lush rounded canopy!
+      var crownD = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.72, 1), crownMat, spots.length);
+      var crownE = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.58, 1), crownMat, spots.length);
       trunk.castShadow = true; crownA.castShadow = true; crownB.castShadow = true;
       crownA.receiveShadow = true;
       shadowCasters.push(trunk, crownA, crownB);
@@ -1226,9 +1264,31 @@
         crownC.setMatrixAt(idx, dummy.matrix);
         col.offsetHSL(-0.01, -0.02, -0.09);
         crownC.setColorAt(idx, col);
+
+        dummy.rotation.set(0.55, p.r + 0.6, 0.3);
+        dummy.position.set(p.x + Math.cos(p.r + 0.6) * 0.35 * p.s, p.y + 1.55 * p.s, p.z + Math.sin(p.r + 0.6) * 0.35 * p.s);
+        dummy.scale.setScalar(p.s);
+        dummy.updateMatrix();
+        branch.setMatrixAt(idx, dummy.matrix);
+
+        dummy.rotation.set(p.r * 0.4, p.r + 1.2, 0);
+        dummy.position.set(p.x - Math.cos(p.r + 1.2) * 0.62 * p.s, p.y + 2.45 * p.s, p.z - Math.sin(p.r + 1.2) * 0.62 * p.s);
+        dummy.scale.set(p.s * 0.9, p.s * 0.8, p.s * 0.9);
+        dummy.updateMatrix();
+        crownD.setMatrixAt(idx, dummy.matrix);
+        col.offsetHSL(0.01, 0.03, -0.04);
+        crownD.setColorAt(idx, col);
+
+        // Sunlit highlight puff riding high on the canopy crown!
+        dummy.position.set(p.x + Math.cos(p.r + 2.4) * 0.3 * p.s, p.y + 2.95 * p.s, p.z + Math.sin(p.r + 2.4) * 0.3 * p.s);
+        dummy.scale.set(p.s * 0.95, p.s * 0.78, p.s * 0.95);
+        dummy.updateMatrix();
+        crownE.setMatrixAt(idx, dummy.matrix);
+        col.offsetHSL(0.012, 0.05, 0.13);
+        crownE.setColorAt(idx, col);
       });
-      group.add(trunk, crownA, crownB, crownC);
-      treeBatches.push({ count: spots.length, meshes: [trunk, crownA, crownB, crownC], mult: 1 });
+      group.add(trunk, branch, crownA, crownB, crownC, crownD, crownE);
+      treeBatches.push({ count: spots.length, meshes: [trunk, branch, crownA, crownB, crownC, crownD, crownE], mult: 1 });
     }
 
     // Mediterranean Cypress Spires (elegant vertical accent in valleys & highlands!)
@@ -1237,6 +1297,8 @@
       var trunk = new THREE.InstancedMesh(new THREE.CylinderGeometry(0.12, 0.20, 1.4, 5), new THREE.MeshToonMaterial({ color: trunkHex, gradientMap: getToonRamp(3) }), spots.length);
       var bodyMat = attachWindSway(new THREE.MeshToonMaterial({ color: '#ffffff', gradientMap: getToonRamp(3) }), windUniforms, 0.11, 1.85);
       var spire = new THREE.InstancedMesh(new THREE.ConeGeometry(0.68, 4.6, 8), bodyMat, spots.length);
+      // v4.2.0: slim tapered tip tier so the spire ends in a graceful point!
+      var tip = new THREE.InstancedMesh(new THREE.ConeGeometry(0.34, 1.7, 7), bodyMat, spots.length);
       spire.castShadow = true; spire.receiveShadow = true;
       shadowCasters.push(spire);
       spots.forEach(function (p, idx) {
@@ -1251,9 +1313,16 @@
         spire.setMatrixAt(idx, dummy.matrix);
         col.set(leafHex).offsetHSL((rand() - 0.5) * 0.04, (rand() - 0.5) * 0.08, (rand() - 0.5) * 0.08);
         spire.setColorAt(idx, col);
+        var tipScaleY = p.s * (0.95 + (idx % 3) * 0.15);
+        dummy.position.set(p.x, p.y + (3.05 + 2.3 * (0.95 + (idx % 3) * 0.15) + 0.62) * p.s, p.z);
+        dummy.scale.set(p.s * 0.95, tipScaleY, p.s * 0.95);
+        dummy.updateMatrix();
+        tip.setMatrixAt(idx, dummy.matrix);
+        col.offsetHSL(0.008, 0.03, 0.05);
+        tip.setColorAt(idx, col);
       });
-      group.add(trunk, spire);
-      treeBatches.push({ count: spots.length, meshes: [trunk, spire], mult: 1 });
+      group.add(trunk, spire, tip);
+      treeBatches.push({ count: spots.length, meshes: [trunk, spire, tip], mult: 1 });
     }
 
     // Authentic Desert & Oasis Date Palm Batch (chunky curved segmented trunk + drooping arching fronds!)
@@ -1282,6 +1351,12 @@
         bendPos.setZ(bv, bendPos.getZ(bv) + bt * bt * 1.15);
       }
       fGeo.computeVertexNormals();
+      // v4.2.0: golden date clusters hanging under the crown!
+      var dateMat = new THREE.MeshToonMaterial({ color: '#ffffff', gradientMap: getToonRamp(3), emissive: '#7a4a08', emissiveIntensity: 0.25 });
+      var dates = new THREE.InstancedMesh(new THREE.SphereGeometry(0.30, 7, 6), dateMat, spots.length * 2);
+      dates.castShadow = true;
+      shadowCasters.push(dates);
+      group.add(dates);
       var frondMat = attachWindSway(new THREE.MeshToonMaterial({ color: '#ffffff', gradientMap: getToonRamp(3) }), windUniforms, 0.13, 2.0);
       var FRONDS = 8;
       var fronds = new THREE.InstancedMesh(fGeo, frondMat, spots.length * FRONDS);
@@ -1327,8 +1402,19 @@
           fi++;
         }
         dummy.rotation.order = 'XYZ';
+        // v4.2.0: two golden date bunches tucked beneath the fronds!
+        for (var dk = 0; dk < 2; dk++) {
+          var da = p.r + dk * 2.2 + 0.7;
+          dummy.position.set(crownX + Math.cos(da) * 0.55 * p.s, crownY - 0.42 * p.s, crownZ + Math.sin(da) * 0.55 * p.s);
+          dummy.scale.set(p.s * 0.9, p.s * 1.35, p.s * 0.9);
+          dummy.updateMatrix();
+          dates.setMatrixAt(idx * 2 + dk, dummy.matrix);
+          col.set('#f2a51a').offsetHSL((rand() - 0.5) * 0.03, 0, (rand() - 0.5) * 0.1);
+          dates.setColorAt(idx * 2 + dk, col);
+        }
       });
       treeBatches.push({ count: spots.length, meshes: segMeshes, mult: 1 });
+      treeBatches.push({ count: spots.length * 2, meshes: [dates], mult: 1 });
       treeBatches.push({ count: spots.length, meshes: [fronds], mult: FRONDS });
     }
 
@@ -1339,6 +1425,9 @@
       var cLow = new THREE.InstancedMesh(new THREE.ConeGeometry(1.42, 2.15, 8), boughMat, spots.length);
       var cMid = new THREE.InstancedMesh(new THREE.ConeGeometry(1.10, 1.95, 8), boughMat, spots.length);
       var cTop = new THREE.InstancedMesh(new THREE.ConeGeometry(0.74, 1.65, 7), boughMat, spots.length);
+      // v4.2.0: fourth slim tip tier + frosty snow cap for snowy pines!
+      var cTip = new THREE.InstancedMesh(new THREE.ConeGeometry(0.42, 1.15, 7), boughMat, spots.length);
+      var snowCap = snowFrost ? new THREE.InstancedMesh(new THREE.ConeGeometry(0.52, 0.85, 7), new THREE.MeshToonMaterial({ color: '#ffffff', gradientMap: getToonRamp(3) }), spots.length) : null;
       trunk.castShadow = true; cLow.castShadow = true; cMid.castShadow = true; cTop.castShadow = true;
       cLow.receiveShadow = true;
       shadowCasters.push(trunk, cLow, cMid, cTop);
@@ -1367,9 +1456,28 @@
         if (snowFrost) col.set('#dcebf2').offsetHSL(0, 0, (rand() - 0.5) * 0.06);
         else col.offsetHSL(0, 0, 0.06);
         cTop.setColorAt(idx, col);
+
+        // v4.2.0: slim tip tier crowning every pine!
+        dummy.position.set(p.x, p.y + 4.42 * p.s, p.z);
+        dummy.updateMatrix();
+        cTip.setMatrixAt(idx, dummy.matrix);
+        col.offsetHSL(0.006, 0.02, 0.05);
+        cTip.setColorAt(idx, col);
+
+        // v4.2.0: crisp white snow cap resting on the tip of snowy pines!
+        if (snowCap) {
+          dummy.position.set(p.x, p.y + 4.72 * p.s, p.z);
+          dummy.updateMatrix();
+          snowCap.setMatrixAt(idx, dummy.matrix);
+          col.set('#ffffff').offsetHSL(0, 0, (rand() - 0.5) * 0.04);
+          snowCap.setColorAt(idx, col);
+        }
       });
-      group.add(trunk, cLow, cMid, cTop);
-      treeBatches.push({ count: spots.length, meshes: [trunk, cLow, cMid, cTop], mult: 1 });
+      group.add(trunk, cLow, cMid, cTop, cTip);
+      if (snowCap) group.add(snowCap);
+      var pineMeshes = [trunk, cLow, cMid, cTop, cTip];
+      if (snowCap) pineMeshes.push(snowCap);
+      treeBatches.push({ count: spots.length, meshes: pineMeshes, mult: 1 });
     }
 
     buildTreeBatch(pineSpots, '#2e6f3d', '#684b34', false);
@@ -1377,7 +1485,7 @@
     buildOakBatch(oakSpots, '#58d640', '#966238');
     buildCypressBatch(cypressSpots, '#21a862', '#7a4d2c');
     buildTreeBatch(snowPineSpots, '#36b5a5', '#735036', true);
-    buildPalmBatch(palmSpots, '#3fae3f', '#b57b42');
+    buildPalmBatch(palmSpots, '#2f9e3e', '#b57b42');
 
     // 3D Swaying Grass Tufts (density scaled live by Low / Medium / High / Ultra!)
     var grassMesh = null;
@@ -1407,7 +1515,7 @@
       flowersMesh = new THREE.InstancedMesh(flGeo, flMat, flowerSpots.length);
       var palette = ['#fff6cc', '#ffd140', '#ff6e7f', '#b28dff', '#7cd6ff'];
       flowerSpots.forEach(function (p, idx) {
-        dummy.position.set(p.x, p.y + 0.55 * p.s, p.z);
+        dummy.position.set(p.x, p.y + 0.82 * p.s, p.z);
         dummy.rotation.set(0, p.r, 0);
         dummy.scale.set(p.s, p.s * 0.72, p.s);
         dummy.updateMatrix();
@@ -1427,10 +1535,10 @@
       reedSpots.forEach(function (p, idx) {
         dummy.position.set(p.x, p.y + 0.04, p.z);
         dummy.rotation.set(0, p.r, 0);
-        dummy.scale.set(p.s * 1.15, p.s * 1.85, p.s * 1.15);
+        dummy.scale.set(p.s * 1.15, p.s * 2.15, p.s * 1.15);
         dummy.updateMatrix();
         reedsMesh.setMatrixAt(idx, dummy.matrix);
-        col.set('#5a863a').offsetHSL((rand() - 0.5) * 0.05, 0, (rand() - 0.5) * 0.08);
+        col.set('#3f7d2e').offsetHSL((rand() - 0.5) * 0.05, 0, (rand() - 0.5) * 0.08);
         reedsMesh.setColorAt(idx, col);
       });
       group.add(reedsMesh);
@@ -1465,6 +1573,10 @@
       var shrubs = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.75, 1), shMat, shrubSpots.length);
       shrubs.castShadow = true; shrubs.receiveShadow = true;
       shadowCasters.push(shrubs);
+      // v4.2.0: lighter top-knot layer + tiny red berries for a lush garden feel!
+      var shrubTops = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(0.52, 1), shMat, shrubSpots.length);
+      shrubTops.castShadow = true;
+      var berries = new THREE.InstancedMesh(new THREE.SphereGeometry(0.13, 6, 5), new THREE.MeshToonMaterial({ color: '#e83a4a', gradientMap: getToonRamp(3), emissive: '#5a0a12', emissiveIntensity: 0.3 }), shrubSpots.length * 3);
       shrubSpots.forEach(function (p, idx) {
         dummy.position.set(p.x, p.y + 0.3 * p.s, p.z);
         dummy.rotation.set(p.r * 0.2, p.r, 0);
@@ -1473,8 +1585,22 @@
         shrubs.setMatrixAt(idx, dummy.matrix);
         col.set('#2f9e3e').offsetHSL((rand() - 0.5) * 0.06, 0, (rand() - 0.5) * 0.08);
         shrubs.setColorAt(idx, col);
+        dummy.position.set(p.x + Math.cos(p.r) * 0.25 * p.s, p.y + 0.62 * p.s, p.z + Math.sin(p.r) * 0.25 * p.s);
+        dummy.scale.set(p.s * 1.1, p.s * 0.6, p.s * 1.0);
+        dummy.updateMatrix();
+        shrubTops.setMatrixAt(idx, dummy.matrix);
+        col.offsetHSL(0.01, 0.04, 0.1);
+        shrubTops.setColorAt(idx, col);
+        dummy.rotation.set(0, p.r, 0);
+        for (var bk = 0; bk < 3; bk++) {
+          var ba = p.r + bk * 2.1 + 0.4;
+          dummy.position.set(p.x + Math.cos(ba) * 0.62 * p.s, p.y + (0.42 + bk * 0.12) * p.s, p.z + Math.sin(ba) * 0.62 * p.s);
+          dummy.scale.setScalar(p.s);
+          dummy.updateMatrix();
+          berries.setMatrixAt(idx * 3 + bk, dummy.matrix);
+        }
       });
-      group.add(shrubs);
+      group.add(shrubs, shrubTops, berries);
     }
 
     if (rockSpots.length) {
