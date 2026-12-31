@@ -52,9 +52,9 @@
       uniforms: {
         uSunDir: { value: sunDir.clone().normalize() },
         uMoonDir: { value: sunDir.clone().normalize().negate() },
-        uZenith: { value: new THREE.Color('#0b2859') },
-        uMidSky: { value: new THREE.Color('#2c76c7') },
-        uHorizon: { value: new THREE.Color('#fad094') },
+        uZenith: { value: new THREE.Color('#1288ff') },
+        uMidSky: { value: new THREE.Color('#3fd2ff') },
+        uHorizon: { value: new THREE.Color('#d8f7ff') },
         uSunColor: { value: new THREE.Color('#ffefb8') },
         uNightAmt: { value: 0.0 },
         uTime: { value: 0.0 },
@@ -89,9 +89,12 @@
         '  sky = mix(sky, uZenith, smoothstep(0.22, 0.86, h));',
         '  float dayVis = 1.0 - smoothstep(0.58, 0.95, uNightAmt);',
         '  float sunAmt = max(dot(dir, normalize(uSunDir)), 0.0);',
+        '  sky += uSunColor * pow(sunAmt, 3.0) * 0.22 * dayVis;',
         '  sky += uSunColor * pow(sunAmt, 6.0) * 0.42 * dayVis;',
         '  sky += uSunColor * pow(sunAmt, 28.0) * 0.38 * dayVis;',
         '  sky += vec3(1.0, 0.97, 0.88) * smoothstep(0.9985, 0.9996, sunAmt) * 1.8 * dayVis;',
+        '  // Warm golden horizon glow toward the sun (cartoon sunset halo)!',
+        '  sky += vec3(1.0, 0.62, 0.28) * pow(sunAmt, 2.0) * (1.0 - smoothstep(0.0, 0.38, h)) * 0.32 * dayVis;',
         '  float moonAmt = max(dot(dir, normalize(uMoonDir)), 0.0);',
         '  float moonVis = smoothstep(0.28, 0.85, uNightAmt);',
         '  sky += vec3(0.56, 0.72, 1.0) * pow(moonAmt, 14.0) * 0.24 * moonVis;',
@@ -152,6 +155,8 @@
         [-24, 0, 4, 1.05, 0.86, 0.96],
         [24, -1, -3, 1.0, 0.84, 0.92],
         [8, -4, 14, 0.82, 0.68, 0.82],
+        // v4.3.0: bright top highlight puff for a fluffy sunlit crown!
+        [-4, 12, -3, 0.92, 0.72, 0.88],
       ];
       for (var p = 0; p < offsets.length; p++) {
         var of = offsets[p];
@@ -247,10 +252,18 @@
             'diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * warmTint, 0.42 * tMed);',
             'float slope = 1.0 - clamp(vTerrWNrm.y, 0.0, 1.0);',
             'float cliffMask = smoothstep(0.14, 0.48, slope);',
-            'vec3 cliffCol = vec3(0.32, 0.29, 0.26) * (0.92 + 0.22 * n2 * tFine);',
+            'vec3 cliffCol = vec3(0.36, 0.30, 0.24) * (0.92 + 0.22 * n2 * tFine);',
             'diffuseColor.rgb = mix(diffuseColor.rgb, cliffCol, cliffMask * 0.62);',
+            ' // v4.3.0: warm rock strata bands on steep slopes!',
+            'float strata = 0.5 + 0.5 * sin(vTerrWPos.y * 1.7 + n1 * 2.0);',
+            'diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.08, 0.94, 0.78), cliffMask * strata * 0.35 * tMed);',
             'float highSnow = smoothstep(14.5, 22.0, vTerrWPos.y) * (1.0 - cliffMask * 0.55);',
-            'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.92, 0.96, 1.0), highSnow * 0.68);',
+            'diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.94, 0.97, 1.0), highSnow * 0.72);',
+            ' // v4.3.0: sparkling snow glints on high peaks!',
+            'vec2 snowCell = floor(vTerrWPos.xz * 0.35);',
+            'float snowHash = fract(sin(dot(snowCell, vec2(127.1, 311.7))) * 43758.5453);',
+            'float snowSparkle = step(0.93, snowHash) * highSnow * tFine;',
+            'diffuseColor.rgb += vec3(0.35) * snowSparkle;',
           ].join('\n')
         );
     };
@@ -1864,6 +1877,12 @@
         var capRailR = capRailL.clone();
         capRailR.position.x = railX;
         seg.add(railL, railR, capRailL, capRailR);
+        // v4.3.0: gleaming gold edge trim along the deck for a royal finish!
+        var trimL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, segLen + 0.4), mats.gold);
+        trimL.position.set(-deckW * 0.5 - 0.08, 0.38, 0);
+        var trimR = trimL.clone();
+        trimR.position.x = deckW * 0.5 + 0.08;
+        seg.add(trimL, trimR);
         bg.add(seg);
       }
 
@@ -1934,6 +1953,27 @@
         arch.position.set(0, deckMid - archR - 0.25, af);
         bg.add(arch);
       }
+      // v4.3.0: warm hanging lanterns glowing at mid-span on every bridge!
+      if (mats.glowTex) {
+        var midY = archLift + 2.1;
+        [-railX, railX].forEach(function (lx) {
+          var lMat = new THREE.SpriteMaterial({
+            map: mats.glowTex,
+            color: '#ffcf6e',
+            transparent: true,
+            opacity: 0.85,
+            blending: THREE.AdditiveBlending,
+            depthWrite: false,
+          });
+          var lantern = new THREE.Sprite(lMat);
+          lantern.position.set(lx, midY, 0);
+          lantern.scale.set(2.6, 2.6, 1);
+          bg.add(lantern);
+          var lampBall = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 7), mats.gold);
+          lampBall.position.set(lx, midY, 0);
+          bg.add(lampBall);
+        });
+      }
       group.add(bg);
     });
     return group;
@@ -1949,12 +1989,15 @@
     roofGeo.translate(0, 1.48, 0);
     var geo = (function () {
       var geos = [bodyGeo, roofGeo];
-      var posA = [], normA = [], uvA = [], idxA = [], off = 0;
-      geos.forEach(function (g) {
+      var posA = [], normA = [], uvA = [], idxA = [], colA = [], off = 0;
+      geos.forEach(function (g, gi) {
         var pp = g.attributes.position.array, nn = g.attributes.normal.array, uu = g.attributes.uv.array, ix = g.index.array;
         for (var i = 0; i < pp.length; i++) posA.push(pp[i]);
         for (var i = 0; i < nn.length; i++) normA.push(nn[i]);
         for (var i = 0; i < uu.length; i++) uvA.push(uu[i]);
+        // v4.3.0: warm golden tint baked into the roof vertices (body stays pure)!
+        var cr = gi === 1 ? 1.0 : 1.0, cg = gi === 1 ? 0.82 : 1.0, cb = gi === 1 ? 0.42 : 1.0;
+        for (var ci = 0; ci < g.attributes.position.count; ci++) colA.push(cr, cg, cb);
         for (var i = 0; i < ix.length; i++) idxA.push(ix[i] + off);
         off += g.attributes.position.count;
       });
@@ -1962,11 +2005,13 @@
       merged.setAttribute('position', new THREE.Float32BufferAttribute(posA, 3));
       merged.setAttribute('normal', new THREE.Float32BufferAttribute(normA, 3));
       merged.setAttribute('uv', new THREE.Float32BufferAttribute(uvA, 2));
+      merged.setAttribute('color', new THREE.Float32BufferAttribute(colA, 3));
       merged.setIndex(idxA);
       return merged;
     })();
     var mat = new THREE.MeshToonMaterial({
       color: '#ffffff',
+      vertexColors: true,
       gradientMap: getToonRamp(3),
     });
     var mesh = new THREE.InstancedMesh(geo, mat, continent.count);
@@ -2161,6 +2206,8 @@
     // Corner Watchtowers with conical faction-colored tiled roofs!
     var turrets = [];
     var roofs = [];
+    var turretFinials = []; // v4.3.0
+    var turretPennants = []; // v4.3.0
     for (var i = 0; i < 4; i++) {
       var ang = (i * Math.PI) / 2 + Math.PI / 4;
       var tx = Math.cos(ang) * 1.88;
@@ -2178,6 +2225,19 @@
       addInkOutline(rf, 1.08, 1.05, 1.08);
       root.add(rf);
       roofs.push(rf);
+      // v4.3.0: golden finial ball crowning each turret roof!
+      var fin = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 6), mats.gold);
+      fin.position.set(tx, 3.62, tz);
+      root.add(fin);
+      turretFinials.push(fin);
+      // v4.3.0: tiny faction pennant fluttering on every turret!
+      var pennGeo = new THREE.PlaneGeometry(0.55, 0.3, 3, 1);
+      pennGeo.translate(0.27, 0, 0);
+      var penn = new THREE.Mesh(pennGeo, mats.factions[0].banner);
+      penn.position.set(tx, 3.5, tz);
+      penn.rotation.y = -ang + 0.5;
+      root.add(penn);
+      turretPennants.push(penn);
     }
 
     // Central grand keep + arched glowing windows
@@ -2194,6 +2254,29 @@
       win.rotation.y = wa;
       root.add(win);
     }
+
+    // v4.3.0: arched gate inset + golden trim on the curtain-wall front!
+    var gate = new THREE.Group();
+    var gateDark = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.5, 0.18), mats.darkBase);
+    gateDark.position.y = 0.62;
+    var gateArch = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, 0.2, 12, 1, false, 0, Math.PI), mats.gold);
+    gateArch.rotation.x = Math.PI / 2;
+    gateArch.rotation.z = Math.PI;
+    gateArch.position.set(0, 1.37, 0.02);
+    var gateTrimL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.5, 0.22), mats.gold);
+    gateTrimL.position.set(-0.55, 0.62, 0.02);
+    var gateTrimR = gateTrimL.clone();
+    gateTrimR.position.x = 0.55;
+    var gateLintel = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.16, 0.22), mats.gold);
+    gateLintel.position.set(0, 1.42, 0.02);
+    gate.add(gateDark, gateArch, gateTrimL, gateTrimR, gateLintel);
+    gate.position.set(0, 0.28, 1.86);
+    root.add(gate);
+    // v4.3.0: golden collar ring crowning the keep!
+    var keepCollar = new THREE.Mesh(new THREE.TorusGeometry(1.12, 0.1, 6, 18), mats.gold);
+    keepCollar.rotation.x = Math.PI / 2;
+    keepCollar.position.y = 3.05;
+    root.add(keepCollar);
 
     // Standard roof OR Capital Gilded Dome!
     var keepRoof = new THREE.Mesh(new THREE.ConeGeometry(1.32, 1.35, 8), mats.factions[0].roof);
@@ -2239,6 +2322,18 @@
     flame.scale.set(1.15, 1.35, 1);
     flame.position.set(1.35, 2.0, 1.35);
     root.add(flame);
+    // v4.3.0: matching second brazier on the opposite corner!
+    var flame2 = new THREE.Sprite(new THREE.SpriteMaterial({
+      map: glowSprite,
+      color: '#ffbe4a',
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    }));
+    flame2.scale.set(1.15, 1.35, 1);
+    flame2.position.set(-1.35, 2.0, -1.35);
+    flame2.visible = false;
+    root.add(flame2);
 
     // Upgrade Golden Wall Ring (Lv 2+)
     var upgRing = new THREE.Mesh(new THREE.TorusGeometry(2.4, 0.14, 6, 24), mats.gold);
@@ -2259,6 +2354,7 @@
       halo: halo,
       flag: flag,
       flame: flame,
+      flame2: flame2, // v4.3.0
       auraDisc: auraDisc,
       auraMat: auraMat,
       capGlowRing: capGlowRing,
@@ -2295,6 +2391,8 @@
           tw.material = stoneMat;
           tw.visible = showT;
           if (roofs[idx]) roofs[idx].visible = showT;
+          if (turretFinials[idx]) turretFinials[idx].visible = showT;
+          if (turretPennants[idx]) { turretPennants[idx].visible = showT; turretPennants[idx].material = fm.banner; }
         });
         merlonGroup.visible = lv >= 20;
         merlonGroup.children.forEach(function (mc) { mc.material = stoneMat; });
@@ -2307,6 +2405,7 @@
         capDomeGroup.visible = t === 3 || lv >= 50;
         upgRing.visible = lv >= 10;
         flame.visible = lv >= 20;
+        flame2.visible = lv >= 20; // v4.3.0 second brazier
 
         // Dynamic additive aura glow for capital, AI capitals, and high-tier castles (م50+/م100+/م200)
         isCapitalSlot = t === 3;
@@ -2424,6 +2523,26 @@
       lance.position.set(-0.28, 0.70, 0.15);
       lance.rotation.x = 0.28;
       sg.add(lance);
+      // v4.3.0: gleaming golden spear tip + shield boss!
+      var tip = new THREE.Mesh(new THREE.ConeGeometry(0.07, 0.24, 6), mats.gold);
+      tip.position.set(-0.28, 1.32, 0.32);
+      tip.rotation.x = 0.28;
+      sg.add(tip);
+      var boss = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 6), fm.primary);
+      boss.position.set(0.28, 0.40, 0.25);
+      sg.add(boss);
+      // v4.3.0: leader (first soldier) carries a tall faction pennant!
+      if (i === 0 && !isScout) {
+        var bpole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.035, 1.7, 5), mats.wood);
+        bpole.position.set(-0.34, 1.05, -0.1);
+        sg.add(bpole);
+        var bGeo = new THREE.PlaneGeometry(0.72, 0.42, 3, 1);
+        bGeo.translate(0.36, 0, 0);
+        var banner = new THREE.Mesh(bGeo, fm.banner);
+        banner.position.set(-0.34, 1.72, -0.1);
+        banner.rotation.y = 0.4;
+        sg.add(banner);
+      }
       sg.position.set(offsets[i][0], 0, offsets[i][1]);
       root.add(sg);
       soldiers.push(sg);

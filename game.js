@@ -106,7 +106,11 @@
   renderer.setSize(window.innerWidth, window.innerHeight);
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-  if ('NoToneMapping' in THREE) {
+  // v4.3.0: filmic ACES tone mapping for richer, punchy cartoon colour (no blown highlights!)
+  if ('ACESFilmicToneMapping' in THREE) {
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.12;
+  } else if ('NoToneMapping' in THREE) {
     renderer.toneMapping = THREE.NoToneMapping;
     renderer.toneMappingExposure = 1.0;
   }
@@ -134,6 +138,7 @@
   sunLight.shadow.camera.top = 140;
   sunLight.shadow.camera.bottom = -140;
   sunLight.shadow.bias = -0.0008;
+  sunLight.shadow.normalBias = 0.6; // v4.3.0 crisper self-shadowed cartoon relief
   scene.add(sunLight);
   scene.add(sunLight.target);
 
@@ -338,8 +343,8 @@
   var GFX_PRESETS = {
     low:    { label: 'منخفض', dprMax: 1.0,  shadows: false, shadowSize: 512,  envShadows: false, shadowRange: 110, drawDist: 4600,  fogScale: 1.45, treeDensity: 0.45, grassDensity: 0.25,  flowerDensity: 0.0,  reedDensity: 0.25, cloudDensity: 0.25, mistDensity: 0.0,  motes: 6,  windStrength: 0.45, bumpScale: 0.22, specBoost: 0.85 },
     medium: { label: 'متوسط', dprMax: 1.25, shadows: false, shadowSize: 512,  envShadows: false, shadowRange: 125, drawDist: 7200,  fogScale: 1.15, treeDensity: 0.72, grassDensity: 0.55, flowerDensity: 0.30, reedDensity: 0.55, cloudDensity: 0.55, mistDensity: 0.45, motes: 16, windStrength: 0.8,  bumpScale: 0.32, specBoost: 1.10 },
-    high:   { label: 'عالي',  dprMax: 1.75, shadows: true,  shadowSize: 1024, envShadows: true,  shadowRange: 150, drawDist: 10500, fogScale: 1.0,  treeDensity: 1.0,  grassDensity: 0.85, flowerDensity: 0.70, reedDensity: 0.85, cloudDensity: 0.80, mistDensity: 0.80, motes: 28, windStrength: 1.0,  bumpScale: 0.44, specBoost: 1.35 },
-    ultra:  { label: 'فائق',  dprMax: 2.0,  shadows: true,  shadowSize: 2048, envShadows: true,  shadowRange: 190, drawDist: 14500, fogScale: 0.82, treeDensity: 1.0,  grassDensity: 1.0,  flowerDensity: 1.0,  reedDensity: 1.0,  cloudDensity: 1.0,  mistDensity: 1.0,  motes: 44, windStrength: 1.25, bumpScale: 0.58, specBoost: 1.65 },
+    high:   { label: 'عالي',  dprMax: 1.75, shadows: true,  shadowSize: 1024, envShadows: true,  shadowRange: 150, drawDist: 10500, fogScale: 1.0,  treeDensity: 1.0,  grassDensity: 0.85, flowerDensity: 0.70, reedDensity: 0.85, cloudDensity: 0.80, mistDensity: 0.80, motes: 28, windStrength: 1.0,  bumpScale: 0.50, specBoost: 1.35 },
+    ultra:  { label: 'فائق',  dprMax: 2.0,  shadows: true,  shadowSize: 2048, envShadows: true,  shadowRange: 220, drawDist: 14500, fogScale: 0.78, treeDensity: 1.0,  grassDensity: 1.0,  flowerDensity: 1.0,  reedDensity: 1.0,  cloudDensity: 1.0,  mistDensity: 1.0,  motes: 44, windStrength: 1.25, bumpScale: 0.66, specBoost: 1.65 },
   };
   var gfxQuality = 'high';
   try {
@@ -404,9 +409,9 @@
   var DAY_KEYS = [
     { t: 0.00, zenith: '#0b1640', mid: '#1c3470', hor: '#2f5298', sun: '#9cc4ff', fog: '#1a2f5c', cloud: '#6b86be', hemiSky: '#5d84d4', hemiGnd: '#1d2740', sunInt: 0.26, hemiInt: 0.28, rimInt: 0.14, night: 0.90, exp: 1.0 },
     { t: 0.18, zenith: '#2c48a6', mid: '#6e72c8', hor: '#ffba7a', sun: '#ffe0a0', fog: '#e6a878', cloud: '#ffdec2', hemiSky: '#ffc88c', hemiGnd: '#6b4d38', sunInt: 0.50, hemiInt: 0.38, rimInt: 0.16, night: 0.26, exp: 1.0 },
-    { t: 0.34, zenith: '#1978e8', mid: '#4ab8ff', hor: '#c9efff', sun: '#fff5cc', fog: '#7ec8f2', cloud: '#ffffff', hemiSky: '#c6eaff', hemiGnd: '#4f8249', sunInt: 0.74, hemiInt: 0.54, rimInt: 0.24, night: 0.00, exp: 1.0 },
-    { t: 0.56, zenith: '#1f7ee8', mid: '#56c2ff', hor: '#ffebc2', sun: '#fff2be', fog: '#8ad0f5', cloud: '#fffdf5', hemiSky: '#ccecff', hemiGnd: '#548248', sunInt: 0.72, hemiInt: 0.52, rimInt: 0.24, night: 0.00, exp: 1.0 },
-    { t: 0.76, zenith: '#2e3c8c', mid: '#a864b8', hor: '#ff9954', sun: '#ffc966', fog: '#de845e', cloud: '#ffd0a6', hemiSky: '#ffab78', hemiGnd: '#59362e', sunInt: 0.68, hemiInt: 0.44, rimInt: 0.22, night: 0.20, exp: 1.0 },
+    { t: 0.34, zenith: '#1978e8', mid: '#4ab8ff', hor: '#c9efff', sun: '#fff5cc', fog: '#7ec8f2', cloud: '#ffffff', hemiSky: '#c6eaff', hemiGnd: '#4f8249', sunInt: 0.92, hemiInt: 0.66, rimInt: 0.30, night: 0.00, exp: 1.12 },
+    { t: 0.56, zenith: '#1f7ee8', mid: '#56c2ff', hor: '#ffebc2', sun: '#fff2be', fog: '#8ad0f5', cloud: '#fffdf5', hemiSky: '#ccecff', hemiGnd: '#548248', sunInt: 0.90, hemiInt: 0.64, rimInt: 0.30, night: 0.00, exp: 1.14 },
+    { t: 0.76, zenith: '#2e3c8c', mid: '#a864b8', hor: '#ff9954', sun: '#ffc966', fog: '#de845e', cloud: '#ffd0a6', hemiSky: '#ffab78', hemiGnd: '#59362e', sunInt: 0.80, hemiInt: 0.52, rimInt: 0.27, night: 0.20, exp: 1.10 },
     { t: 0.88, zenith: '#101d4f', mid: '#253c7c', hor: '#425898', sun: '#a8ccff', fog: '#2a3d72', cloud: '#748ec4', hemiSky: '#688ed8', hemiGnd: '#222b44', sunInt: 0.30, hemiInt: 0.30, rimInt: 0.14, night: 0.78, exp: 1.0 },
     { t: 1.00, zenith: '#0b1640', mid: '#1c3470', hor: '#2f5298', sun: '#9cc4ff', fog: '#1a2f5c', cloud: '#6b86be', hemiSky: '#5d84d4', hemiGnd: '#1d2740', sunInt: 0.26, hemiInt: 0.28, rimInt: 0.14, night: 0.90, exp: 1.0 },
   ];
@@ -1713,6 +1718,8 @@
         ar.visual.group.scale.setScalar(mScale);
         for (var s = 0; s < ar.visual.soldiers.length; s++) {
           ar.visual.soldiers[s].position.y = Math.abs(Math.sin(ar.bobPhase + s * 1.3)) * 0.25;
+          // v4.3.0: gentle side-to-side marching sway!
+          ar.visual.soldiers[s].rotation.z = Math.sin(ar.bobPhase * 0.5 + s * 1.3) * 0.07;
         }
         // Soft warm movement dust puffs trailing behind marching armies near the camera (NO arrows!)
         ar.dustTimer = (ar.dustTimer || 0) + dt;
