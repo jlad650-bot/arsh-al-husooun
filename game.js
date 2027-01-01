@@ -79,6 +79,8 @@
   var guildsOverlay = document.getElementById('guilds-overlay');
   var rankingOverlay = document.getElementById('ranking-overlay');
   var seasonResetOverlay = document.getElementById('season-reset-overlay');
+  var backpackOverlay = document.getElementById('backpack-overlay');
+  var caveOverlay = document.getElementById('cave-overlay');
   var guildState = KS.loadGuildState();
   var seasonState = KS.loadSeasonState();
   var uiSocial = {
@@ -577,7 +579,39 @@
     dangerIsScout: false,
     dangerTargetId: -1,
     dangerMsg: '',
+    // v4.11.0: backpack (speedup cards) + cave exploration (30 minutes)
+    bpCards: { troops: 1, gold: 1, gems: 1 },
+    bpBoosts: { troopsUntil: 0, goldUntil: 0 },
+    caveExplore: null,
+    caveSelIdx: -1,
+    bpTab: 'gear',
   };
+  var BP_STORAGE_KEY = 'arsh_backpack_v4110';
+  function saveBackpackState() {
+    try {
+      window.localStorage.setItem(BP_STORAGE_KEY, JSON.stringify({
+        cards: state.bpCards,
+        boosts: state.bpBoosts,
+        caveExplore: state.caveExplore,
+        ownedGear: state.meta ? state.meta.ownedGear : null,
+      }));
+    } catch (e) {}
+  }
+  function loadBackpackState() {
+    try {
+      var raw = window.localStorage.getItem(BP_STORAGE_KEY);
+      if (!raw) return;
+      var d = JSON.parse(raw);
+      if (d && d.cards) state.bpCards = { troops: d.cards.troops || 0, gold: d.cards.gold || 0, gems: d.cards.gems || 0 };
+      if (d && d.boosts) state.bpBoosts = { troopsUntil: d.boosts.troopsUntil || 0, goldUntil: d.boosts.goldUntil || 0 };
+      if (d && d.caveExplore) state.caveExplore = d.caveExplore;
+      if (d && d.ownedGear && state.meta) {
+        for (var gid in d.ownedGear) {
+          if (KS.gearById(gid)) state.meta.ownedGear[gid] = Math.max(state.meta.ownedGear[gid] || 0, d.ownedGear[gid] || 0);
+        }
+      }
+    } catch (e) {}
+  }
   var heroViewer = null;
 
   function getTotals() {
@@ -1143,6 +1177,7 @@
     state.targetId = -1;
     state.upgrades = { def: 0, gen: 0, atk: 0 };
     state.meta = KS.createMetaState();
+    loadBackpackState();
     state.simCursor = 0;
     state.aiCooldowns = [0, 0, 1.8, 2.2, 2.6, 3.0, 3.4];
     state.aiUpgradeCooldowns = [0, 0, 12, 14, 16, 18, 20];
@@ -1676,7 +1711,7 @@
       var cap = KS.castleTroopCap(continent.type[i], lv);
       if (continent.troops[i] < cap) {
         var baseRate = KS.castleTroopRatePerSec(lv);
-        if (o === CG.OWNER_PLAYER) baseRate *= (1 + tot.gen / 100) * diff.playerGrow;
+        if (o === CG.OWNER_PLAYER) baseRate *= (1 + tot.gen / 100) * diff.playerGrow * (Date.now() < state.bpBoosts.troopsUntil ? 3 : 1);
         else baseRate *= diff.aiGrow;
         continent.troops[i] = Math.min(cap, continent.troops[i] + baseRate * cycleDt);
       }
@@ -1688,7 +1723,7 @@
     if (state.goldTimer >= 1.0) {
       state.goldTimer -= 1.0;
       recountAll();
-      var inc = state.goldRateByOwner[CG.OWNER_PLAYER] * (1 + tot.gold / 100);
+      var inc = state.goldRateByOwner[CG.OWNER_PLAYER] * (1 + tot.gold / 100) * (Date.now() < state.bpBoosts.goldUntil ? 3 : 1);
       state.gold += inc;
       state.totalGold += inc;
       for (var ag = 2; ag <= 6; ag++) {
@@ -1950,6 +1985,8 @@
     rankingOverlay.classList.add('hidden');
     var chatOv = document.getElementById('chat-overlay');
     if (chatOv) chatOv.classList.add('hidden');
+    if (backpackOverlay) backpackOverlay.classList.add('hidden');
+    if (caveOverlay) caveOverlay.classList.add('hidden');
   }
 
   /* ---- Pre-Attack / Scout Preview Modal ---- */
@@ -2291,6 +2328,222 @@
     castleInfoOverlay.classList.remove('hidden');
   }
 
+  /* ---- v4.11.0: Cave Exploration (30 minutes) + Backpack ---- */
+  var CAVE_EXPLORE_MS = 30 * 60 * 1000;
+  var caveTimerInt = null;
+
+  function caveRemainingMs() {
+    if (!state.caveExplore) return 0;
+    return Math.max(0, (state.caveExplore.endsAt || 0) - Date.now());
+  }
+  function fmtCountdown(ms) {
+    var s = Math.ceil(ms / 1000);
+    var m = Math.floor(s / 60);
+    var ss = s % 60;
+    return (m < 10 ? '0' : '') + m + ':' + (ss < 10 ? '0' : '') + ss;
+  }
+  function openCaveDialog(idx) {
+    state.caveSelIdx = idx;
+    closeAllModals();
+    state.radialId = -1;
+    renderCaveDialog();
+    caveOverlay.classList.remove('hidden');
+    if (caveTimerInt) clearInterval(caveTimerInt);
+    caveTimerInt = setInterval(function () {
+      if (caveOverlay.classList.contains('hidden')) { clearInterval(caveTimerInt); caveTimerInt = null; return; }
+      renderCaveDialog();
+    }, 500);
+  }
+  function renderCaveDialog() {
+    var statusEl = document.getElementById('cave-status');
+    var timerEl = document.getElementById('cave-timer');
+    var btn = document.getElementById('cave-action-btn');
+    var rewardEl = document.getElementById('cave-reward-line');
+    if (!statusEl || !btn) return;
+    var ex = state.caveExplore;
+    var ready = ex && ex.done && !ex.claimed;
+    if (ex && !ex.claimed && !ex.done) {
+      statusEl.textContent = 'يستكشف فريقك المغارة الآن… اصبر حتى ينتهي الوقت لجمع العتاد.';
+      timerEl.textContent = fmtCountdown(caveRemainingMs());
+      btn.textContent = 'جارٍ الاستكشاف…';
+      btn.disabled = true;
+      rewardEl.textContent = 'عند الانتهاء: قطعة عتاد عشوائية بنظام الندرة (أخضر 90% • أزرق 60% • أرجواني 30% • برتقالي 10%) وربما بطاقة تسريع.';
+    } else if (ready) {
+      statusEl.textContent = 'انتهى الاستكشاف! وجد الفريق كنز المغارة.';
+      timerEl.textContent = '00:00';
+      btn.textContent = 'جمع المكافأة 🎁';
+      btn.disabled = false;
+      rewardEl.textContent = 'اضغط «جمع المكافأة» لإضافة العتاد إلى حقيبة الظهر.';
+    } else if (ex && ex.claimed) {
+      statusEl.textContent = 'تم جمع مكافأة هذه المغارة. جرّب مغارة أخرى على الخريطة!';
+      timerEl.textContent = '30:00';
+      btn.textContent = 'تم الاستكشاف ✓';
+      btn.disabled = true;
+      rewardEl.textContent = 'توجد 2000 مغارة موزعة على الخريطة — ابحث عن القوس الصخري ذي البلورات المضيئة.';
+    } else {
+      statusEl.textContent = 'مغارة هادئة… لم تُستكشف بعد.';
+      timerEl.textContent = '30:00';
+      btn.textContent = 'استكشاف المغارة (30 دقيقة)';
+      btn.disabled = false;
+      rewardEl.textContent = 'قد تجد عتادًا بنظام الندرة: أخضر 90% • أزرق 60% • أرجواني 30% • برتقالي 10%';
+    }
+  }
+  function startCaveExplore(idx) {
+    if (state.caveExplore && !state.caveExplore.claimed) return false;
+    state.caveExplore = {
+      caveIdx: typeof idx === 'number' ? idx : state.caveSelIdx,
+      startedAt: Date.now(),
+      endsAt: Date.now() + CAVE_EXPLORE_MS,
+      done: false,
+      claimed: false,
+      reward: null,
+    };
+    saveBackpackState();
+    renderCaveDialog();
+    showToast('بدأ استكشاف المغارة — 30 دقيقة');
+    return true;
+  }
+  function claimCaveReward() {
+    var ex = state.caveExplore;
+    if (!ex || ex.claimed) return null;
+    if (Date.now() < ex.endsAt) ex.done = false;
+    else ex.done = true;
+    if (!ex.done) return null;
+    var reward = KS.rollCaveReward ? KS.rollCaveReward() : { gearId: 'w_spear', rarity: 'uncommon', card: null };
+    ex.reward = reward;
+    ex.claimed = true;
+    var lines = [];
+    if (reward.gearId) {
+      var g = KS.gearById(reward.gearId);
+      if (g) {
+        state.meta.ownedGear[g.id] = Math.max(state.meta.ownedGear[g.id] || 0, 1);
+        var rar = KS.RARITY[g.rarity] || {};
+        lines.push('حصلت على ' + g.name + ' (' + (rar.label || g.rarity) + ')');
+      }
+    }
+    if (reward.card && state.bpCards.hasOwnProperty(reward.card)) {
+      state.bpCards[reward.card]++;
+      var cardNames = { troops: 'بطاقة تسريع تدريب الجنود', gold: 'بطاقة تسريع إنتاج الذهب', gems: 'بطاقة جواهر مكتسبة' };
+      lines.push('+' + cardNames[reward.card]);
+    }
+    saveBackpackState();
+    showToast(lines.length ? ('🎁 ' + lines.join(' • ')) : 'تم استكشاف المغارة');
+    audio.select();
+    renderCaveDialog();
+    return reward;
+  }
+  function debugCompleteCave() {
+    if (!state.caveExplore) state.caveExplore = { caveIdx: state.caveSelIdx >= 0 ? state.caveSelIdx : 0, startedAt: Date.now() - CAVE_EXPLORE_MS, endsAt: Date.now() - 1, done: true, claimed: false, reward: null };
+    state.caveExplore.endsAt = Date.now() - 1;
+    state.caveExplore.done = true;
+    saveBackpackState();
+    renderCaveDialog();
+    return state.caveExplore;
+  }
+
+  /* ---- Backpack UI ---- */
+  var BP_CARD_DEFS = [
+    { key: 'troops', ico: '⚔️', name: 'تسريع تدريب الجنود', desc: 'تدريب أسرع ×3 لمدة 5 دقائق في كل القلاع' },
+    { key: 'gold', ico: '🪙', name: 'تسريع إنتاج الذهب', desc: 'إنتاج ذهب ×3 لمدة 5 دقائق' },
+    { key: 'gems', ico: '💎', name: 'جواهر مكتسبة', desc: 'استخدمها لتحصل فورًا على 25 جوهرة تطوير' },
+  ];
+  function openBackpackModal() {
+    closeAllModals();
+    state.radialId = -1;
+    renderBackpackModal();
+    backpackOverlay.classList.remove('hidden');
+  }
+  function renderBackpackModal() {
+    var gearTab = document.getElementById('bp-tab-gear');
+    var cardsTab = document.getElementById('bp-tab-cards');
+    var gearPanel = document.getElementById('bp-gear-panel');
+    var cardsPanel = document.getElementById('bp-cards-panel');
+    if (!gearTab) return;
+    var isGear = state.bpTab !== 'cards';
+    gearTab.classList.toggle('active', isGear);
+    cardsTab.classList.toggle('active', !isGear);
+    gearPanel.classList.toggle('hidden', !isGear);
+    cardsPanel.classList.toggle('hidden', isGear);
+    if (isGear) {
+      var grid = document.getElementById('bp-gear-grid');
+      var empty = document.getElementById('bp-gear-empty');
+      var ownedIds = Object.keys(state.meta.ownedGear || {}).filter(function (id) { return KS.gearById(id); });
+      // equipped set across all loadouts
+      var equipped = {};
+      Object.keys(state.meta.loadouts || {}).forEach(function (lo) {
+        var preset = state.meta.loadouts[lo];
+        Object.keys(preset).forEach(function (slot) { equipped[preset[slot]] = true; });
+      });
+      ownedIds.sort(function (a, b) {
+        var ga = KS.gearById(a), gb = KS.gearById(b);
+        var order = { legendary: 0, epic: 1, rare: 2, uncommon: 3 };
+        return (order[ga.rarity] - order[gb.rarity]) || ga.slot.localeCompare(gb.slot);
+      });
+      grid.innerHTML = ownedIds.map(function (id) {
+        var g = KS.gearById(id);
+        var rar = KS.RARITY[g.rarity] || {};
+        var slotMeta = null;
+        (KS.SLOTS || []).forEach(function (s) { if (s.key === g.slot) slotMeta = s; });
+        var lv = state.meta.ownedGear[id] || 1;
+        return '<button type="button" class="bp-gear-cell" data-bp-gear="' + g.id + '" style="background:' + (rar.bg || '#334155') + '" title="' + g.name + '">' +
+          (equipped[g.id] ? '<span class="bp-equipped-tag">مُجهّز</span>' : '') +
+          '<span class="bp-gear-ico">' + (slotMeta ? slotMeta.icon : '🎒') + '</span>' +
+          '<span class="bp-gear-name">' + g.name + '</span>' +
+          '<span class="bp-gear-lv">' + (rar.label || g.rarity) + ' • م' + lv + '</span></button>';
+      }).join('');
+      empty.classList.toggle('hidden', ownedIds.length > 0);
+      grid.querySelectorAll('[data-bp-gear]').forEach(function (cell) {
+        cell.addEventListener('click', function () {
+          var g = KS.gearById(cell.dataset.bpGear);
+          if (!g) return;
+          backpackOverlay.classList.add('hidden');
+          openEquipmentModal();
+          if (typeof state.activeGearSlot !== 'undefined') state.activeGearSlot = g.slot;
+          renderEquipmentModal();
+        });
+      });
+    } else {
+      BP_CARD_DEFS.forEach(function (def) {
+        var row = document.getElementById('bp-card-' + def.key);
+        if (!row) return;
+        var count = state.bpCards[def.key] || 0;
+        row.innerHTML = '<div class="bp-card-info"><span class="bp-card-ico">' + def.ico + '</span>' +
+          '<div class="bp-card-txt"><strong>' + def.name + '</strong><small>' + def.desc + '</small></div></div>' +
+          '<div><span class="bp-card-count">×' + count + '</span> <button type="button" class="bp-use-btn" data-bp-use="' + def.key + '"' + (count > 0 ? '' : ' disabled') + '>استخدام</button></div>';
+      });
+      document.querySelectorAll('[data-bp-use]').forEach(function (btn) {
+        btn.addEventListener('click', function () { useSpeedupCard(btn.dataset.bpUse); });
+      });
+      var boostLine = document.getElementById('bp-boost-line');
+      var now = Date.now();
+      var parts = [];
+      if (state.bpBoosts.troopsUntil > now) parts.push('تدريب الجنود ×3 متبقٍ ' + fmtCountdown(state.bpBoosts.troopsUntil - now));
+      if (state.bpBoosts.goldUntil > now) parts.push('إنتاج الذهب ×3 متبقٍ ' + fmtCountdown(state.bpBoosts.goldUntil - now));
+      boostLine.textContent = parts.length ? ('⚡ ' + parts.join(' • ')) : '';
+    }
+  }
+  function useSpeedupCard(kind) {
+    if (!state.bpCards.hasOwnProperty(kind) || state.bpCards[kind] <= 0) return false;
+    state.bpCards[kind]--;
+    var now = Date.now();
+    var BOOST_MS = 5 * 60 * 1000;
+    if (kind === 'troops') {
+      state.bpBoosts.troopsUntil = Math.max(state.bpBoosts.troopsUntil, now) + BOOST_MS;
+      showToast('⚔️ تم تفعيل تسريع تدريب الجنود ×3 لمدة 5 دقائق');
+    } else if (kind === 'gold') {
+      state.bpBoosts.goldUntil = Math.max(state.bpBoosts.goldUntil, now) + BOOST_MS;
+      showToast('🪙 تم تفعيل تسريع إنتاج الذهب ×3 لمدة 5 دقائق');
+    } else if (kind === 'gems') {
+      state.gems += 25;
+      updateHUD();
+      showToast('💎 +25 جوهرة تطوير من الحقيبة');
+    }
+    saveBackpackState();
+    audio.select();
+    renderBackpackModal();
+    return true;
+  }
+
   /* ---- Searchable, Sortable Cities / Castles List Modal ---- */
   function openCitiesModal() {
     closeAllModals();
@@ -2348,6 +2601,23 @@
     raycaster.setFromCamera(pointerNdc, camera);
     var out = new THREE.Vector3();
     return raycaster.ray.intersectPlane(groundPlane, out);
+  }
+
+  // v4.11.0: pick a cave by screen distance (only when close enough to tap it)
+  function pickCaveAt(clientX, clientY) {
+    var spots = natureObj && natureObj.caveSpots ? natureObj.caveSpots : [];
+    if (!spots.length || cam.dist > 420) return -1;
+    var bestIdx = -1;
+    var bestScore = 1e9;
+    for (var i = 0; i < spots.length; i++) {
+      var sp = spots[i];
+      if (Math.abs(sp.x - cam.tx) > 260 || Math.abs(sp.z - cam.tz) > 260) continue;
+      var sc = projectToScreen(sp.x, sp.y + 1.6 * sp.s, sp.z);
+      if (!sc.visible) continue;
+      var d = Math.hypot(sc.x - clientX, sc.y - clientY);
+      if (d < 30 && d < bestScore) { bestScore = d; bestIdx = i; }
+    }
+    return bestIdx;
   }
 
   function pickCastleAt(clientX, clientY) {
@@ -2457,6 +2727,10 @@
         gestureHint.classList.add('hide');
         refreshLOD(true);
         updateHUD();
+      } else if (pickCaveAt(e.clientX, e.clientY) >= 0) {
+        openCaveDialog(pickCaveAt(e.clientX, e.clientY));
+        audio.select();
+        gestureHint.classList.add('hide');
       } else {
         state.radialId = -1;
         state.selectedId = -1;
@@ -2694,6 +2968,18 @@
   // Bottom Dock Buttons (2 buttons: القلاع / الجباية)
   document.getElementById('close-equipment').addEventListener('click', function () { equipmentOverlay.classList.add('hidden'); if (heroViewer) heroViewer.stop(); });
   document.getElementById('btn-open-cities').addEventListener('click', function () { openCitiesModal(); audio.click(); });
+  // v4.11.0: backpack + cave wiring
+  document.getElementById('btn-open-backpack').addEventListener('click', function () { openBackpackModal(); audio.click(); });
+  document.getElementById('btn-open-backpack-eq').addEventListener('click', function () { openBackpackModal(); audio.click(); });
+  document.getElementById('close-backpack').addEventListener('click', function () { backpackOverlay.classList.add('hidden'); });
+  document.getElementById('bp-tab-gear').addEventListener('click', function () { state.bpTab = 'gear'; renderBackpackModal(); });
+  document.getElementById('bp-tab-cards').addEventListener('click', function () { state.bpTab = 'cards'; renderBackpackModal(); });
+  document.getElementById('close-cave').addEventListener('click', function () { caveOverlay.classList.add('hidden'); });
+  document.getElementById('cave-action-btn').addEventListener('click', function () {
+    var ex = state.caveExplore;
+    if (ex && ex.done && !ex.claimed) { claimCaveReward(); return; }
+    if (!ex || ex.claimed) startCaveExplore(state.caveSelIdx);
+  });
   document.getElementById('close-cities').addEventListener('click', function () { citiesOverlay.classList.add('hidden'); });
 
   /* ---- Guilds, Power Ranking & Automatic 30-Day Season System (v3.13.0) ---- */
@@ -3948,6 +4234,81 @@
         continent.troops[tgt] = 35;
         openPreAttack(src, tgt, val || 10);
       }
+    },
+    getCaveAnimalState: function () {
+      var counts = natureObj && natureObj.getCounts ? natureObj.getCounts() : {};
+      var ex = state.caveExplore;
+      return {
+        caves: counts.caves || 0,
+        gazelles: counts.gazelles || 0,
+        giraffes: counts.giraffes || 0,
+        elephants: counts.elephants || 0,
+        animals: counts.animals || 0,
+        trees: counts.trees || 0,
+        backpack: {
+          cards: Object.assign({}, state.bpCards),
+          boostsActive: { troops: Date.now() < state.bpBoosts.troopsUntil, gold: Date.now() < state.bpBoosts.goldUntil },
+          ownedGearCount: Object.keys(state.meta.ownedGear || {}).length,
+        },
+        exploration: ex ? { caveIdx: ex.caveIdx, done: !!ex.done, claimed: !!ex.claimed, remainingMs: caveRemainingMs(), reward: ex.reward } : null,
+        gold: Math.floor(state.gold),
+        gems: state.gems,
+      };
+    },
+    getCaveSpots: function () { return natureObj && natureObj.caveSpots ? natureObj.caveSpots : []; },
+    getAnimalSpots: function (kind) {
+      if (!natureObj) return [];
+      if (kind === 'gazelle') return natureObj.gazelleSpots || [];
+      if (kind === 'giraffe') return natureObj.giraffeSpots || [];
+      if (kind === 'elephant') return natureObj.elephantSpots || [];
+      return { gazelle: natureObj.gazelleSpots || [], giraffe: natureObj.giraffeSpots || [], elephant: natureObj.elephantSpots || [] };
+    },
+    focusCave: function (idx) {
+      var spots = natureObj && natureObj.caveSpots ? natureObj.caveSpots : [];
+      var i = typeof idx === 'number' && spots[idx] ? idx : 0;
+      var sp = spots[i];
+      if (!sp) return null;
+      state.caveSelIdx = i;
+      cam.tx = cam.goalTx = sp.x;
+      cam.tz = cam.goalTz = sp.z;
+      cam.dist = cam.goalDist = 36;
+      cam.yaw = cam.goalYaw = sp.r + 0.3;
+      cam.pitch = cam.goalPitch = 0.62;
+      state.radialId = -1;
+      closeAllModals();
+      refreshLOD(true); updateCamera(0.016); renderer.render(scene, camera);
+      return { idx: i, x: sp.x, y: sp.y, z: sp.z, r: sp.r, s: sp.s };
+    },
+    focusAnimal: function (kind, idx) {
+      var spots = kind === 'giraffe' ? (natureObj.giraffeSpots || []) : kind === 'elephant' ? (natureObj.elephantSpots || []) : (natureObj.gazelleSpots || []);
+      var i = typeof idx === 'number' && spots[idx] ? idx : 0;
+      var sp = spots[i];
+      if (!sp) return null;
+      cam.tx = cam.goalTx = sp.x;
+      cam.tz = cam.goalTz = sp.z;
+      cam.dist = cam.goalDist = kind === 'elephant' ? 28 : kind === 'giraffe' ? 38 : 22;
+      cam.yaw = cam.goalYaw = sp.r + Math.PI / 2;
+      cam.pitch = cam.goalPitch = 0.55;
+      state.radialId = -1;
+      closeAllModals();
+      refreshLOD(true); updateCamera(0.016); renderer.render(scene, camera);
+      return { kind: kind, idx: i, x: sp.x, y: sp.y, z: sp.z, r: sp.r, s: sp.s };
+    },
+    openCaveDialog: function (idx) {
+      var spots = natureObj && natureObj.caveSpots ? natureObj.caveSpots : [];
+      var i = typeof idx === 'number' && spots[idx] ? idx : 0;
+      this.focusCave(i);
+      openCaveDialog(i);
+      return { idx: i };
+    },
+    startCaveExplore: function () { return startCaveExplore(state.caveSelIdx); },
+    completeCaveNow: function () { return debugCompleteCave(); },
+    claimCave: function () { return claimCaveReward(); },
+    openBackpack: function () { openBackpackModal(); },
+    useCard: function (kind) { return useSpeedupCard(kind); },
+    addCard: function (kind, n) {
+      if (state.bpCards.hasOwnProperty(kind)) { state.bpCards[kind] += (Number(n) || 1); saveBackpackState(); }
+      return Object.assign({}, state.bpCards);
     },
     openEquipment: function () { openEquipmentModal(); },
     openCities: function () { openCitiesModal(); },

@@ -217,8 +217,8 @@
   <!-- Bottom Tactical Bar (Clean 2-Button Thumb Dock Only) -->
   <footer id="hud-bottom" class="hidden">
     <div class="bottom-nav-row">
-      <!-- Clean 5-Button Thumb-Friendly Menu Dock -->
-      <div class="meta-dock meta-dock-5">
+      <!-- Clean 6-Button Thumb-Friendly Menu Dock (v4.11.0: + حقيبة الظهر) -->
+      <div class="meta-dock meta-dock-6">
         <button id="btn-open-cities" class="meta-btn">
           <span>📋</span><span>القلاع</span>
         </button>
@@ -231,6 +231,9 @@
         </button>
         <button id="btn-open-ranking" class="meta-btn">
           <span>🏆</span><span>الترتيب</span>
+        </button>
+        <button id="btn-open-backpack" class="meta-btn backpack-btn" title="حقيبة الظهر: العتاد وبطاقات التسريع">
+          <span>🎒</span><span>الحقيبة</span>
         </button>
         <button id="btn-collect-tax" class="meta-btn tax-btn" title="جباية 10% من الذهب مرة كل 12 ساعة">
           <span id="tax-ico">🪙</span>
@@ -294,6 +297,7 @@
       <div class="modal-header">
         <h3>العتاد والأطقم</h3>
         <div class="modal-header-actions">
+          <button id="btn-open-backpack-eq" class="modal-sound-btn" type="button" aria-label="فتح حقيبة الظهر" title="حقيبة الظهر: العتاد وبطاقات التسريع">🎒</button>
           <button id="btn-sound-eq" class="modal-sound-btn" type="button" aria-label="تبديل الصوت" title="تشغيل أو كتم الصوت">🔊</button>
           <button id="close-equipment" class="modal-close" aria-label="إغلاق">✕</button>
         </div>
@@ -335,6 +339,47 @@
       <div class="eq-privacy-footer">
         <a id="privacy-policy-link" class="eq-privacy-link" href="https://github.com/jlad650-bot/arsh-al-husooun/blob/main/PRIVACY.md" target="_blank" rel="noopener noreferrer">سياسة الخصوصية</a>
       </div>
+    </div>
+  </div>
+
+  <!-- Backpack Modal (v4.11.0): owned gear + speedup cards -->
+  <div id="backpack-overlay" class="modal-overlay hidden">
+    <div class="modal-card wide-card backpack-card">
+      <div class="modal-header">
+        <h3>🎒 حقيبة الظهر</h3>
+        <button id="close-backpack" class="modal-close" aria-label="إغلاق">✕</button>
+      </div>
+      <div class="bp-tabs" role="tablist" aria-label="أقسام الحقيبة">
+        <button type="button" id="bp-tab-gear" class="bp-tab active">العتاد</button>
+        <button type="button" id="bp-tab-cards" class="bp-tab">بطاقات التسريع</button>
+      </div>
+      <div id="bp-gear-panel">
+        <div class="bp-gear-grid" id="bp-gear-grid"></div>
+        <div class="bp-empty hidden" id="bp-gear-empty">لا توجد قطع عتاد بعد — استكشف مغارة للحصول على عتاد!</div>
+      </div>
+      <div id="bp-cards-panel" class="hidden">
+        <div class="bp-card-row" id="bp-card-troops"></div>
+        <div class="bp-card-row" id="bp-card-gold"></div>
+        <div class="bp-card-row" id="bp-card-gems"></div>
+        <div class="bp-boost-line" id="bp-boost-line"></div>
+      </div>
+      <div class="bp-foot-note">العتاد من استكشاف المغارات يُحفظ هنا ويمكن ارتداؤه من شاشة العتاد.</div>
+    </div>
+  </div>
+
+  <!-- Cave Exploration Dialog (v4.11.0): 30-minute exploration -->
+  <div id="cave-overlay" class="modal-overlay hidden">
+    <div class="modal-card cave-card">
+      <div class="modal-header">
+        <h3>🕳️ مغارة</h3>
+        <button id="close-cave" class="modal-close" aria-label="إغلاق">✕</button>
+      </div>
+      <div class="cave-body">
+        <div class="cave-status" id="cave-status">مغارة هادئة… لم تُستكشف بعد.</div>
+        <div class="cave-timer" id="cave-timer">30:00</div>
+        <div class="cave-reward-line" id="cave-reward-line">قد تجد عتادًا بنظام الندرة: أخضر 90% • أزرق 60% • أرجواني 30% • برتقالي 10%</div>
+      </div>
+      <button id="cave-action-btn" class="primary-btn cave-action-btn">استكشاف المغارة (30 دقيقة)</button>
     </div>
   </div>
 

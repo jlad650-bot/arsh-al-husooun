@@ -1087,6 +1087,11 @@
     var peakSpots = [];
     var snowPeakSpots = [];
     var mesaSpots = [];
+    // v4.11.0: 2000 caves + 1200 animals (400 gazelle / 400 giraffe / 400 elephant)
+    var caveSpots = [];
+    var gazelleSpots = [];
+    var giraffeSpots = [];
+    var elephantSpots = [];
 
     // 1. Exact 20 Natural Scattered Multi-Peak Mountain Clusters (NO worm/snake ridges!)
     var ranges = continent.mountainRanges || [];
@@ -1236,6 +1241,66 @@
       if (continent.queryRiverDistance && continent.queryRiverDistance(x, z).margin < 5.8) continue;
       rockSpots.push({ x: x, y: y, z: z, s: 0.72 + rand() * 0.85, r: rand() * Math.PI * 2 });
     }
+
+    // v4.11.0: exactly 2000 explorable caves scattered on land (rocky outcrops preferred)
+    (function placeCaves() {
+      var guard = 0;
+      var seen = {};
+      while (caveSpots.length < 2000 && guard < 60000) {
+        guard++;
+        var cx = (rand() - 0.5) * continent.worldW * 0.94;
+        var cz = (rand() - 0.5) * continent.worldD * 0.94;
+        var cy = continent.getHeight(cx, cz);
+        if (cy < 1.6) continue;
+        if (!isClearOfCastles(cx, cz, 7.2)) continue;
+        if (!isClearOfBridges(cx, cz, 10.0)) continue;
+        if (continent.queryMountainDistance && continent.queryMountainDistance(cx, cz).margin < 0.5) continue;
+        if (continent.queryRiverDistance && continent.queryRiverDistance(cx, cz).margin < 4.2) continue;
+        var key = Math.round(cx / 6) + ':' + Math.round(cz / 6);
+        if (seen[key]) continue;
+        seen[key] = 1;
+        caveSpots.push({ x: cx, y: cy, z: cz, s: 0.9 + rand() * 0.8, r: rand() * Math.PI * 2, b: continent.getBiome(cx, cz, cy) });
+      }
+    })();
+
+    // v4.11.0: exactly 400 of each animal, biome-biased placement on open land
+    (function placeAnimals() {
+      function animalSpot(wantBiome, nearWater, minY, maxY) {
+        for (var t = 0; t < 220; t++) {
+          var ax = (rand() - 0.5) * continent.worldW * 0.92;
+          var az = (rand() - 0.5) * continent.worldD * 0.92;
+          var ay = continent.getHeight(ax, az);
+          if (ay < minY || ay > maxY) continue;
+          if (!isClearOfCastles(ax, az, 7.5)) continue;
+          if (!isClearOfBridges(ax, az, 9.0)) continue;
+          if (continent.queryMountainDistance && continent.queryMountainDistance(ax, az).margin < 1.2) continue;
+          var rd = continent.queryRiverDistance ? continent.queryRiverDistance(ax, az).margin : 99;
+          if (nearWater) { if (!(rd >= 1.0 && rd < 26)) continue; }
+          else if (rd < 3.4) continue;
+          if (wantBiome >= 0 && continent.getBiome(ax, az, ay) !== wantBiome) continue;
+          return { x: ax, y: ay, z: az, s: 1.12 + rand() * 0.45, r: rand() * Math.PI * 2, ph: rand() * Math.PI * 2 };
+        }
+        return null;
+      }
+      var gGuard = 0;
+      while (gazelleSpots.length < 400 && gGuard < 4000) {
+        gGuard++;
+        var gs = animalSpot(rand() < 0.6 ? 0 : -1, false, 1.5, 9.0);
+        if (gs) gazelleSpots.push(gs);
+      }
+      var fGuard = 0;
+      while (giraffeSpots.length < 400 && fGuard < 4000) {
+        fGuard++;
+        var fs = animalSpot(rand() < 0.55 ? 2 : (rand() < 0.5 ? 0 : -1), false, 1.5, 8.5);
+        if (fs) giraffeSpots.push(fs);
+      }
+      var eGuard = 0;
+      while (elephantSpots.length < 400 && eGuard < 4000) {
+        eGuard++;
+        var es = animalSpot(-1, true, 1.5, 7.5);
+        if (es) elephantSpots.push(es);
+      }
+    })();
 
     // 3D Swaying Grass Tufts & Meadow Wildflowers across scenic zones & player capital surroundings
     for (var gr = 0; gr < 4400; gr++) {
@@ -1815,6 +1880,285 @@
       group.add(rocks);
     }
 
+    // v4.11.0: Cave meshes — instanced rocky arch (two pillars + lintel) + dark mouth + glowing crystals
+    var caveArchMesh = null, caveMouthMesh = null, caveCrystalMesh = null;
+    var caveMats = [];
+    (function buildCaves() {
+      if (!caveSpots.length) return;
+      var rockHexes = ['#54432f', '#463827', '#5f4c36', '#3a2f24'];
+      var mouthHexes = ['#14100d', '#1c1712', '#100d0a'];
+      var crysHexes = ['#0284c7', '#0891b2', '#d97706', '#16a34a'];
+      var archGeo = new THREE.BoxGeometry(1, 1, 1);
+      var mouthGeo = new THREE.PlaneGeometry(2.9, 3.0);
+      var crysGeo = new THREE.OctahedronGeometry(0.34, 0);
+      var total = caveSpots.length;
+      caveArchMesh = new THREE.InstancedMesh(archGeo, new THREE.MeshToonMaterial({ color: '#ffffff', gradientMap: getToonRamp(3) }), total * 3);
+      caveMouthMesh = new THREE.InstancedMesh(mouthGeo, new THREE.MeshToonMaterial({ color: '#ffffff', gradientMap: getToonRamp(3) }), total);
+      caveCrystalMesh = new THREE.InstancedMesh(crysGeo, new THREE.MeshToonMaterial({ color: '#ffffff', gradientMap: getToonRamp(3), emissive: '#0a2e3d', emissiveIntensity: 0.7 }), total * 2);
+      caveMats.push(caveArchMesh.material, caveMouthMesh.material, caveCrystalMesh.material);
+      caveArchMesh.frustumCulled = false; caveMouthMesh.frustumCulled = false; caveCrystalMesh.frustumCulled = false;
+      caveArchMesh.receiveShadow = true; caveArchMesh.castShadow = true;
+      caveMouthMesh.receiveShadow = false;
+      shadowCasters.push(caveArchMesh);
+      var ci = 0, mi = 0, ki = 0;
+      for (var n = 0; n < total; n++) {
+        var cp = caveSpots[n];
+        var sc = cp.s;
+        var fx = Math.sin(cp.r), fz = Math.cos(cp.r);
+        var rx2 = Math.cos(cp.r), rz2 = -Math.sin(cp.r);
+        // left pillar
+        dummy.position.set(cp.x - rx2 * 1.85 * sc, cp.y + 1.75 * sc, cp.z - rz2 * 1.85 * sc);
+        dummy.rotation.set(0.04, cp.r, 0.03);
+        dummy.scale.set(1.35 * sc, 3.5 * sc, 1.55 * sc);
+        dummy.updateMatrix();
+        caveArchMesh.setMatrixAt(ci, dummy.matrix);
+        col.set(rockHexes[n % rockHexes.length]).offsetHSL(0, 0, (rand() - 0.5) * 0.05);
+        caveArchMesh.setColorAt(ci, col); ci++;
+        // right pillar
+        dummy.position.set(cp.x + rx2 * 1.85 * sc, cp.y + 1.75 * sc, cp.z + rz2 * 1.85 * sc);
+        dummy.rotation.set(-0.03, cp.r, -0.04);
+        dummy.scale.set(1.35 * sc, 3.5 * sc, 1.55 * sc);
+        dummy.updateMatrix();
+        caveArchMesh.setMatrixAt(ci, dummy.matrix);
+        col.set(rockHexes[(n + 1) % rockHexes.length]).offsetHSL(0, 0, (rand() - 0.5) * 0.05);
+        caveArchMesh.setColorAt(ci, col); ci++;
+        // lintel
+        dummy.position.set(cp.x, cp.y + 3.55 * sc, cp.z);
+        dummy.rotation.set(0, cp.r, 0);
+        dummy.scale.set(5.3 * sc, 0.95 * sc, 1.7 * sc);
+        dummy.updateMatrix();
+        caveArchMesh.setMatrixAt(ci, dummy.matrix);
+        col.set(rockHexes[(n + 2) % rockHexes.length]).offsetHSL(0, 0, (rand() - 0.5) * 0.05);
+        caveArchMesh.setColorAt(ci, col); ci++;
+        // dark mouth plane slightly behind the arch front
+        dummy.position.set(cp.x - fx * 0.4 * sc, cp.y + 1.55 * sc, cp.z - fz * 0.4 * sc);
+        dummy.rotation.set(0, cp.r, 0);
+        dummy.scale.set(sc, sc, sc);
+        dummy.updateMatrix();
+        caveMouthMesh.setMatrixAt(mi, dummy.matrix);
+        col.set(mouthHexes[n % mouthHexes.length]);
+        caveMouthMesh.setColorAt(mi, col); mi++;
+        // two glowing crystals flanking the mouth
+        for (var cside = -1; cside <= 1; cside += 2) {
+          dummy.position.set(cp.x + rx2 * 3.0 * sc * cside + fx * 1.25 * sc, cp.y + 0.85 * sc, cp.z + rz2 * 3.0 * sc * cside + fz * 1.25 * sc);
+          dummy.rotation.set(rand() * 0.6, cp.r + rand(), rand() * 0.6);
+          var cs2 = sc * (1.7 + rand() * 0.7);
+          dummy.scale.set(cs2, cs2 * 1.7, cs2);
+          dummy.updateMatrix();
+          caveCrystalMesh.setMatrixAt(ki, dummy.matrix);
+          col.set(crysHexes[(n + (cside > 0 ? 1 : 0)) % crysHexes.length]);
+          caveCrystalMesh.setColorAt(ki, col); ki++;
+        }
+      }
+      caveArchMesh.instanceMatrix.needsUpdate = true;
+      caveMouthMesh.instanceMatrix.needsUpdate = true;
+      caveCrystalMesh.instanceMatrix.needsUpdate = true;
+      if (caveArchMesh.instanceColor) caveArchMesh.instanceColor.needsUpdate = true;
+      if (caveMouthMesh.instanceColor) caveMouthMesh.instanceColor.needsUpdate = true;
+      if (caveCrystalMesh.instanceColor) caveCrystalMesh.instanceColor.needsUpdate = true;
+      group.add(caveArchMesh);
+      group.add(caveMouthMesh);
+      group.add(caveCrystalMesh);
+      // rocky mound crowning each cave arch
+      var caveTopMesh = new THREE.InstancedMesh(new THREE.DodecahedronGeometry(1.7, 0), caveArchMesh.material, total);
+      caveTopMesh.frustumCulled = false;
+      caveTopMesh.castShadow = true;
+      caveTopMesh.receiveShadow = true;
+      shadowCasters.push(caveTopMesh);
+      for (var tn = 0; tn < total; tn++) {
+        var tp = caveSpots[tn];
+        dummy.position.set(tp.x, tp.y + 3.95 * tp.s, tp.z);
+        dummy.rotation.set(0.15, tp.r, 0.1);
+        dummy.scale.set(2.05 * tp.s, 0.8 * tp.s, 1.1 * tp.s);
+        dummy.updateMatrix();
+        caveTopMesh.setMatrixAt(tn, dummy.matrix);
+        col.set(rockHexes[tn % rockHexes.length]).offsetHSL(0, 0, 0.03);
+        caveTopMesh.setColorAt(tn, col);
+      }
+      caveTopMesh.instanceMatrix.needsUpdate = true;
+      if (caveTopMesh.instanceColor) caveTopMesh.instanceColor.needsUpdate = true;
+      group.add(caveTopMesh);
+    })();
+
+    // v4.11.0: Animal meshes — cartoon low-poly instanced parts with gentle idle bob (mobile-friendly)
+    var animalMeshes = [];
+    var animalData = [];
+    function buildAnimalPart(geo, hex, spots, placeFn) {
+      if (!spots.length) return null;
+      var m = new THREE.InstancedMesh(geo, new THREE.MeshToonMaterial({ color: hex, gradientMap: getToonRamp(3) }), spots.length);
+      m.frustumCulled = false;
+      m.receiveShadow = true;
+      m.castShadow = true;
+      shadowCasters.push(m);
+      for (var i = 0; i < spots.length; i++) {
+        var sp = spots[i];
+        var d = placeFn(sp);
+        dummy.position.set(d.px, d.py, d.pz);
+        if (d.yawMode === 'rz') dummy.rotation.set(0, sp.r, d.rx || 0);
+        else dummy.rotation.set(d.rx || 0, sp.r, d.rz || 0);
+        dummy.scale.set(d.sx, d.sy, d.sz);
+        dummy.updateMatrix();
+        m.setMatrixAt(i, dummy.matrix);
+      }
+      m.instanceMatrix.needsUpdate = true;
+      group.add(m);
+      animalMeshes.push(m);
+      return m;
+    }
+    function animalBase(sp) {
+      return { x: sp.x, y: sp.y, z: sp.z, r: sp.r, s: sp.s, ph: sp.ph };
+    }
+    // --- Gazelle: slim body, short neck, head with horns, 4 thin legs, ears, tail ---
+    (function buildGazelles() {
+      var spots = gazelleSpots;
+      if (!spots.length) return;
+      var bodyHex = '#9c6224', bellyHex = '#cfa96f', darkHex = '#4a2f16', hornHex = '#d9c9a3';
+      var body = buildAnimalPart(new THREE.SphereGeometry(0.62, 9, 7), bodyHex, spots, function (sp) {
+        return { px: sp.x, py: sp.y + 1.05 * sp.s, pz: sp.z, sx: sp.s * 0.78, sy: sp.s * 0.72, sz: sp.s * 1.45 };
+      });
+      buildAnimalPart(new THREE.SphereGeometry(0.5, 8, 6), bellyHex, spots, function (sp) {
+        return { px: sp.x, py: sp.y + 0.92 * sp.s, pz: sp.z, sx: sp.s * 0.6, sy: sp.s * 0.5, sz: sp.s * 1.25 };
+      });
+      buildAnimalPart(new THREE.CylinderGeometry(0.16, 0.24, 0.95, 6), bodyHex, spots, function (sp) {
+        var fx = Math.sin(sp.r), fz = Math.cos(sp.r);
+        return { px: sp.x + fx * 0.78 * sp.s, py: sp.y + 1.55 * sp.s, pz: sp.z + fz * 0.78 * sp.s, rx: 0.5, sx: sp.s, sy: sp.s, sz: sp.s };
+      });
+      buildAnimalPart(new THREE.SphereGeometry(0.3, 8, 6), bodyHex, spots, function (sp) {
+        var fx = Math.sin(sp.r), fz = Math.cos(sp.r);
+        return { px: sp.x + fx * 1.12 * sp.s, py: sp.y + 2.0 * sp.s, pz: sp.z + fz * 1.12 * sp.s, sx: sp.s * 0.8, sy: sp.s * 0.75, sz: sp.s * 1.15 };
+      });
+      buildAnimalPart(new THREE.ConeGeometry(0.07, 0.85, 5), hornHex, spots, function (sp) {
+        var fx = Math.sin(sp.r), fz = Math.cos(sp.r), rx2 = Math.cos(sp.r), rz2 = -Math.sin(sp.r);
+        return { px: sp.x + fx * 1.0 * sp.s + rx2 * 0.14 * sp.s, py: sp.y + 2.55 * sp.s, pz: sp.z + fz * 1.0 * sp.s + rz2 * 0.14 * sp.s, rx: -0.35, sx: sp.s, sy: sp.s, sz: sp.s };
+      });
+      buildAnimalPart(new THREE.ConeGeometry(0.07, 0.85, 5), hornHex, spots, function (sp) {
+        var fx = Math.sin(sp.r), fz = Math.cos(sp.r), rx2 = Math.cos(sp.r), rz2 = -Math.sin(sp.r);
+        return { px: sp.x + fx * 1.0 * sp.s - rx2 * 0.14 * sp.s, py: sp.y + 2.55 * sp.s, pz: sp.z + fz * 1.0 * sp.s - rz2 * 0.14 * sp.s, rx: -0.35, sx: sp.s, sy: sp.s, sz: sp.s };
+      });
+      buildAnimalPart(new THREE.CylinderGeometry(0.05, 0.07, 0.95, 5), darkHex, spots, function (sp) {
+        var rx2 = Math.cos(sp.r), rz2 = -Math.sin(sp.r), fx = Math.sin(sp.r), fz = Math.cos(sp.r);
+        return { px: sp.x + rx2 * 0.34 * sp.s + fx * 0.55 * sp.s, py: sp.y + 0.48 * sp.s, pz: sp.z + rz2 * 0.34 * sp.s + fz * 0.55 * sp.s, sx: sp.s, sy: sp.s, sz: sp.s };
+      });
+      buildAnimalPart(new THREE.CylinderGeometry(0.05, 0.07, 0.95, 5), darkHex, spots, function (sp) {
+        var rx2 = Math.cos(sp.r), rz2 = -Math.sin(sp.r), fx = Math.sin(sp.r), fz = Math.cos(sp.r);
+        return { px: sp.x - rx2 * 0.34 * sp.s + fx * 0.55 * sp.s, py: sp.y + 0.48 * sp.s, pz: sp.z - rz2 * 0.34 * sp.s + fz * 0.55 * sp.s, sx: sp.s, sy: sp.s, sz: sp.s };
+      });
+      buildAnimalPart(new THREE.CylinderGeometry(0.05, 0.07, 0.95, 5), darkHex, spots, function (sp) {
+        var rx2 = Math.cos(sp.r), rz2 = -Math.sin(sp.r), fx = Math.sin(sp.r), fz = Math.cos(sp.r);
+        return { px: sp.x + rx2 * 0.34 * sp.s - fx * 0.55 * sp.s, py: sp.y + 0.48 * sp.s, pz: sp.z + rz2 * 0.34 * sp.s - fz * 0.55 * sp.s, sx: sp.s, sy: sp.s, sz: sp.s };
+      });
+      buildAnimalPart(new THREE.CylinderGeometry(0.05, 0.07, 0.95, 5), darkHex, spots, function (sp) {
+        var rx2 = Math.cos(sp.r), rz2 = -Math.sin(sp.r), fx = Math.sin(sp.r), fz = Math.cos(sp.r);
+        return { px: sp.x - rx2 * 0.34 * sp.s - fx * 0.55 * sp.s, py: sp.y + 0.48 * sp.s, pz: sp.z - rz2 * 0.34 * sp.s - fz * 0.55 * sp.s, sx: sp.s, sy: sp.s, sz: sp.s };
+      });
+      buildAnimalPart(new THREE.SphereGeometry(0.13, 6, 5), darkHex, spots, function (sp) {
+        var fx = Math.sin(sp.r), fz = Math.cos(sp.r);
+        return { px: sp.x - fx * 0.92 * sp.s, py: sp.y + 1.2 * sp.s, pz: sp.z - fz * 0.92 * sp.s, sx: sp.s, sy: sp.s * 1.6, sz: sp.s };
+      });
+      var ad = { kind: 'gazelle', body: body, spots: spots.map(animalBase), h: 1.05 };
+      animalData.push(ad);
+    })();
+    // --- Giraffe: big body, long neck, ossicones, spotted patches, long legs, tail ---
+    (function buildGiraffes() {
+      var spots = giraffeSpots;
+      if (!spots.length) return;
+      var bodyHex = '#b5791d', darkHex = '#6e4510', spotHex = '#7a521a';
+      var body = buildAnimalPart(new THREE.SphereGeometry(0.85, 10, 8), bodyHex, spots, function (sp) {
+        return { px: sp.x, py: sp.y + 2.3 * sp.s, pz: sp.z, sx: sp.s * 0.85, sy: sp.s * 0.85, sz: sp.s * 1.5 };
+      });
+      buildAnimalPart(new THREE.CylinderGeometry(0.24, 0.42, 2.6, 7), bodyHex, spots, function (sp) {
+        var fx = Math.sin(sp.r), fz = Math.cos(sp.r);
+        return { px: sp.x + fx * 1.05 * sp.s, py: sp.y + 3.75 * sp.s, pz: sp.z + fz * 1.05 * sp.s, rx: 0.42, yawMode: 'rz', sx: sp.s, sy: sp.s, sz: sp.s };
+      });
+      buildAnimalPart(new THREE.SphereGeometry(0.42, 9, 7), bodyHex, spots, function (sp) {
+        var fx = Math.sin(sp.r), fz = Math.cos(sp.r);
+        return { px: sp.x + fx * 1.42 * sp.s, py: sp.y + 4.95 * sp.s, pz: sp.z + fz * 1.42 * sp.s, sx: sp.s * 0.85, sy: sp.s * 0.8, sz: sp.s * 1.2 };
+      });
+      buildAnimalPart(new THREE.SphereGeometry(0.11, 6, 5), darkHex, spots, function (sp) {
+        var fx = Math.sin(sp.r), fz = Math.cos(sp.r), rx2 = Math.cos(sp.r), rz2 = -Math.sin(sp.r);
+        return { px: sp.x + fx * 1.35 * sp.s + rx2 * 0.18 * sp.s, py: sp.y + 5.38 * sp.s, pz: sp.z + fz * 1.35 * sp.s + rz2 * 0.18 * sp.s, sx: sp.s, sy: sp.s, sz: sp.s };
+      });
+      buildAnimalPart(new THREE.SphereGeometry(0.11, 6, 5), darkHex, spots, function (sp) {
+        var fx = Math.sin(sp.r), fz = Math.cos(sp.r), rx2 = Math.cos(sp.r), rz2 = -Math.sin(sp.r);
+        return { px: sp.x + fx * 1.35 * sp.s - rx2 * 0.18 * sp.s, py: sp.y + 5.38 * sp.s, pz: sp.z + fz * 1.35 * sp.s - rz2 * 0.18 * sp.s, sx: sp.s, sy: sp.s, sz: sp.s };
+      });
+      buildAnimalPart(new THREE.SphereGeometry(0.3, 7, 6), spotHex, spots, function (sp) {
+        var rx2 = Math.cos(sp.r), rz2 = -Math.sin(sp.r);
+        return { px: sp.x + rx2 * 0.68 * sp.s, py: sp.y + 2.45 * sp.s, pz: sp.z + rz2 * 0.68 * sp.s, sx: sp.s * 0.5, sy: sp.s * 0.9, sz: sp.s * 1.1 };
+      });
+      buildAnimalPart(new THREE.SphereGeometry(0.3, 7, 6), spotHex, spots, function (sp) {
+        var rx2 = Math.cos(sp.r), rz2 = -Math.sin(sp.r);
+        return { px: sp.x - rx2 * 0.68 * sp.s, py: sp.y + 2.4 * sp.s, pz: sp.z - rz2 * 0.68 * sp.s, sx: sp.s * 0.5, sy: sp.s * 0.9, sz: sp.s * 1.0 };
+      });
+      buildAnimalPart(new THREE.SphereGeometry(0.26, 7, 6), spotHex, spots, function (sp) {
+        var fx = Math.sin(sp.r), fz = Math.cos(sp.r);
+        return { px: sp.x + fx * 1.05 * sp.s, py: sp.y + 4.1 * sp.s, pz: sp.z + fz * 1.05 * sp.s, sx: sp.s * 0.7, sy: sp.s * 1.0, sz: sp.s * 0.7 };
+      });
+      var legOffs = [[0.45, 0.8], [-0.45, 0.8], [0.45, -0.8], [-0.45, -0.8]];
+      for (var li2 = 0; li2 < 4; li2++) {
+        (function (off) {
+          buildAnimalPart(new THREE.CylinderGeometry(0.11, 0.15, 2.05, 6), bodyHex, spots, function (sp) {
+            var rx2 = Math.cos(sp.r), rz2 = -Math.sin(sp.r), fx = Math.sin(sp.r), fz = Math.cos(sp.r);
+            return { px: sp.x + rx2 * off[0] * sp.s + fx * off[1] * sp.s, py: sp.y + 1.02 * sp.s, pz: sp.z + rz2 * off[0] * sp.s + fz * off[1] * sp.s, sx: sp.s, sy: sp.s, sz: sp.s };
+          });
+        })(legOffs[li2]);
+      }
+      buildAnimalPart(new THREE.CylinderGeometry(0.05, 0.09, 1.5, 5), darkHex, spots, function (sp) {
+        var fx = Math.sin(sp.r), fz = Math.cos(sp.r);
+        return { px: sp.x - fx * 1.3 * sp.s, py: sp.y + 1.9 * sp.s, pz: sp.z - fz * 1.3 * sp.s, rx: 0.3, sx: sp.s, sy: sp.s, sz: sp.s };
+      });
+      var ad = { kind: 'giraffe', body: body, spots: spots.map(animalBase), h: 2.3 };
+      animalData.push(ad);
+    })();
+    // --- Elephant: huge body, trunk, big ears, tusks, thick legs ---
+    (function buildElephants() {
+      var spots = elephantSpots;
+      if (!spots.length) return;
+      var bodyHex = '#5f6b78', darkHex = '#3f4852', tuskHex = '#e3d5ae';
+      var body = buildAnimalPart(new THREE.SphereGeometry(1.15, 11, 9), bodyHex, spots, function (sp) {
+        return { px: sp.x, py: sp.y + 1.9 * sp.s, pz: sp.z, sx: sp.s * 0.95, sy: sp.s * 0.92, sz: sp.s * 1.35 };
+      });
+      buildAnimalPart(new THREE.SphereGeometry(0.78, 10, 8), bodyHex, spots, function (sp) {
+        var fx = Math.sin(sp.r), fz = Math.cos(sp.r);
+        return { px: sp.x + fx * 1.45 * sp.s, py: sp.y + 2.15 * sp.s, pz: sp.z + fz * 1.45 * sp.s, sx: sp.s, sy: sp.s, sz: sp.s };
+      });
+      buildAnimalPart(new THREE.CylinderGeometry(0.13, 0.22, 1.7, 7), darkHex, spots, function (sp) {
+        var fx = Math.sin(sp.r), fz = Math.cos(sp.r);
+        return { px: sp.x + fx * 2.1 * sp.s, py: sp.y + 1.55 * sp.s, pz: sp.z + fz * 2.1 * sp.s, rx: 0.25, sx: sp.s, sy: sp.s, sz: sp.s };
+      });
+      buildAnimalPart(new THREE.SphereGeometry(0.62, 9, 7), darkHex, spots, function (sp) {
+        var fx = Math.sin(sp.r), fz = Math.cos(sp.r), rx2 = Math.cos(sp.r), rz2 = -Math.sin(sp.r);
+        return { px: sp.x + fx * 1.3 * sp.s + rx2 * 0.72 * sp.s, py: sp.y + 2.2 * sp.s, pz: sp.z + fz * 1.3 * sp.s + rz2 * 0.72 * sp.s, sx: sp.s * 0.28, sy: sp.s * 1.05, sz: sp.s * 1.1 };
+      });
+      buildAnimalPart(new THREE.SphereGeometry(0.62, 9, 7), darkHex, spots, function (sp) {
+        var fx = Math.sin(sp.r), fz = Math.cos(sp.r), rx2 = Math.cos(sp.r), rz2 = -Math.sin(sp.r);
+        return { px: sp.x + fx * 1.3 * sp.s - rx2 * 0.72 * sp.s, py: sp.y + 2.2 * sp.s, pz: sp.z + fz * 1.3 * sp.s - rz2 * 0.72 * sp.s, sx: sp.s * 0.28, sy: sp.s * 1.05, sz: sp.s * 1.1 };
+      });
+      buildAnimalPart(new THREE.ConeGeometry(0.09, 0.85, 6), tuskHex, spots, function (sp) {
+        var fx = Math.sin(sp.r), fz = Math.cos(sp.r), rx2 = Math.cos(sp.r), rz2 = -Math.sin(sp.r);
+        return { px: sp.x + fx * 2.0 * sp.s + rx2 * 0.42 * sp.s, py: sp.y + 1.75 * sp.s, pz: sp.z + fz * 2.0 * sp.s + rz2 * 0.42 * sp.s, rx: 2.5, sx: sp.s, sy: sp.s, sz: sp.s };
+      });
+      buildAnimalPart(new THREE.ConeGeometry(0.09, 0.85, 6), tuskHex, spots, function (sp) {
+        var fx = Math.sin(sp.r), fz = Math.cos(sp.r), rx2 = Math.cos(sp.r), rz2 = -Math.sin(sp.r);
+        return { px: sp.x + fx * 2.0 * sp.s - rx2 * 0.42 * sp.s, py: sp.y + 1.75 * sp.s, pz: sp.z + fz * 2.0 * sp.s - rz2 * 0.42 * sp.s, sx: sp.s, sy: sp.s, sz: sp.s };
+      });
+      var legOffs = [[0.62, 0.85], [-0.62, 0.85], [0.62, -0.85], [-0.62, -0.85]];
+      for (var li3 = 0; li3 < 4; li3++) {
+        (function (off) {
+          buildAnimalPart(new THREE.CylinderGeometry(0.24, 0.3, 1.5, 7), bodyHex, spots, function (sp) {
+            var rx2 = Math.cos(sp.r), rz2 = -Math.sin(sp.r), fx = Math.sin(sp.r), fz = Math.cos(sp.r);
+            return { px: sp.x + rx2 * off[0] * sp.s + fx * off[1] * sp.s, py: sp.y + 0.75 * sp.s, pz: sp.z + rz2 * off[0] * sp.s + fz * off[1] * sp.s, sx: sp.s, sy: sp.s, sz: sp.s };
+          });
+        })(legOffs[li3]);
+      }
+      buildAnimalPart(new THREE.CylinderGeometry(0.06, 0.1, 1.3, 5), darkHex, spots, function (sp) {
+        var fx = Math.sin(sp.r), fz = Math.cos(sp.r);
+        return { px: sp.x - fx * 1.5 * sp.s, py: sp.y + 1.7 * sp.s, pz: sp.z - fz * 1.5 * sp.s, rx: 0.3, sx: sp.s, sy: sp.s, sz: sp.s };
+      });
+      var ad = { kind: 'elephant', body: body, spots: spots.map(animalBase), h: 1.9 };
+      animalData.push(ad);
+    })();
+
     function setQuality(cfg) {
       var td = (cfg && typeof cfg.treeDensity === 'number') ? cfg.treeDensity : 1.0;
       for (var ti = 0; ti < treeBatches.length; ti++) {
@@ -1850,7 +2194,30 @@
 
     return {
       group: group,
-      update: function (clockT, sunDirVec) { windUniforms.uWindTime.value = clockT; if (sunDirVec) windUniforms.uSunDirW.value.copy(sunDirVec); },
+      caveSpots: caveSpots,
+      gazelleSpots: gazelleSpots,
+      giraffeSpots: giraffeSpots,
+      elephantSpots: elephantSpots,
+      update: function (clockT, sunDirVec) {
+        windUniforms.uWindTime.value = clockT; if (sunDirVec) windUniforms.uSunDirW.value.copy(sunDirVec);
+        // v4.11.0: gentle idle bob for animals (cheap — only body parts near camera via full recount every frame on 1200 instances is fine at 60fps mobile)
+        for (var ai2 = 0; ai2 < animalData.length; ai2++) {
+          var ad2 = animalData[ai2];
+          if (!ad2.body) continue;
+          var dirty = false;
+          for (var aj = 0; aj < ad2.spots.length; aj++) {
+            var asp = ad2.spots[aj];
+            var bob = Math.sin(clockT * 1.4 + asp.ph) * 0.05 * asp.s;
+            dummy.position.set(asp.x, asp.y + ad2.h * asp.s + bob, asp.z);
+            dummy.rotation.set(0, asp.r, 0);
+            dummy.scale.set(asp.s * (ad2.kind === 'gazelle' ? 0.78 : ad2.kind === 'giraffe' ? 0.85 : 0.95), asp.s * (ad2.kind === 'gazelle' ? 0.72 : ad2.kind === 'giraffe' ? 0.85 : 0.92), asp.s * (ad2.kind === 'gazelle' ? 1.45 : ad2.kind === 'giraffe' ? 1.5 : 1.35));
+            dummy.updateMatrix();
+            ad2.body.setMatrixAt(aj, dummy.matrix);
+            dirty = true;
+          }
+          if (dirty) ad2.body.instanceMatrix.needsUpdate = true;
+        }
+      },
       setQuality: setQuality,
       getCounts: function () {
         return {
@@ -1870,6 +2237,11 @@
           reedsVisible: reedsMesh ? reedsMesh.count : 0,
           rocks: rockSpots.length,
           shrubs: shrubSpots.length,
+          caves: caveSpots.length,
+          gazelles: gazelleSpots.length,
+          giraffes: giraffeSpots.length,
+          elephants: elephantSpots.length,
+          animals: gazelleSpots.length + giraffeSpots.length + elephantSpots.length,
         };
       },
     };

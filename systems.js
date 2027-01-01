@@ -147,6 +147,32 @@
     return (RARITY[rarityKey] && RARITY[rarityKey].dropChance) || RARITY_DROP_CHANCE[rarityKey] || 0.9;
   }
 
+  // v4.11.0: cave exploration reward — rarity weights reuse the same drop chances
+  // (uncommon 90% / rare 60% / epic 30% / legendary 10%), random slot gear of that rarity,
+  // plus a 35% chance of one speedup card (troops / gold / gems).
+  function rollCaveReward(rng) {
+    var rnd = typeof rng === 'function' ? rng : Math.random;
+    var tiers = ['uncommon', 'rare', 'epic', 'legendary'];
+    var totalW = 0.90 + 0.60 + 0.30 + 0.10;
+    var r = rnd() * totalW;
+    var tier = 'uncommon';
+    for (var i = 0; i < tiers.length; i++) {
+      r -= RARITY_DROP_CHANCE[tiers[i]];
+      if (r <= 0) { tier = tiers[i]; break; }
+    }
+    var pool = [];
+    for (var j = 0; j < GEAR_CATALOG.length; j++) {
+      if (GEAR_CATALOG[j].rarity === tier) pool.push(GEAR_CATALOG[j]);
+    }
+    var gear = pool.length ? pool[Math.floor(rnd() * pool.length)] : null;
+    var card = null;
+    if (rnd() < 0.35) {
+      var kinds = ['troops', 'gold', 'gems'];
+      card = kinds[Math.floor(rnd() * kinds.length)];
+    }
+    return { gearId: gear ? gear.id : null, rarity: tier, card: card };
+  }
+
   function computeBonuses(meta, baseUpgrades) {
     var tot = {
       atk: (baseUpgrades.atk || 0) * 14,
@@ -627,6 +653,7 @@
     GEM_DROP_CHANCE: GEM_DROP_CHANCE,
     RARITY_DROP_CHANCE: RARITY_DROP_CHANCE,
     rollRarityTier: rollRarityTier,
+    rollCaveReward: rollCaveReward,
     rarityDropChance: rarityDropChance,
     gearUpgradeCost: gearUpgradeCost,
     gemsForCapture: gemsForCapture,
