@@ -1307,6 +1307,20 @@ html, body {
   color: #051326;
   box-shadow: 0 0 16px rgba(72, 212, 255, 0.68), 0 3px 12px rgba(0, 0, 0, 0.46), inset 0 1px 0 rgba(255, 255, 255, 0.78);
 }
+/* v4.12.0: two-button atmosphere row (Golden Hour + Chase Camera toggles) */
+.gfx-pills.gfx-pills-2 { grid-template-columns: repeat(2, 1fr); }
+#btn-golden-hour.active {
+  background: linear-gradient(180deg, #ffb254 0%, #e8710c 58%, #9c4403 100%);
+  border-color: rgba(255, 214, 150, 0.95);
+  color: #1c0d00;
+  box-shadow: 0 0 14px rgba(255, 150, 40, 0.6), 0 3px 10px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 240, 200, 0.75);
+}
+#btn-chase-cam.active {
+  background: linear-gradient(180deg, #5be8ff 0%, #1f8fe8 58%, #0b4f9e 100%);
+  border-color: rgba(190, 240, 255, 0.95);
+  color: #04182e;
+  box-shadow: 0 0 14px rgba(56, 180, 248, 0.6), 0 3px 10px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.75);
+}
 .slot-col { display: flex; flex-direction: column; gap: 7px; }
 .gear-slot-box {
   min-height: 46px; /* v4.9.0: smaller gear boxes per user request */
@@ -2189,3 +2203,8 @@ button.gear-item-row.gi-card:active { transform: translateY(1px); box-shadow: 0 
 .cave-reward-line { font-size: 10.5px; color: #a9bcd8; line-height: 1.5; }
 .cave-action-btn { width: 100%; margin-top: 2px; }
 .cave-action-btn:disabled { opacity: .55; cursor: default; }
+
+/* v4.12.0 Post Processing overlay: CSS vignette + warm grade (High/Ultra; no render-target composer in bundled three.min.js) */
+#post-grade-overlay { position: fixed; inset: 0; pointer-events: none; z-index: 2; opacity: 0; transition: opacity .6s ease; background: radial-gradient(ellipse at center, transparent 56%, rgba(12,7,24,.36) 100%), linear-gradient(180deg, rgba(255,150,50,.08), transparent 32%, transparent 72%, rgba(18,10,54,.10)); }
+#post-grade-overlay.on { opacity: 1; }
+#post-grade-overlay.golden { background: radial-gradient(ellipse at center, transparent 52%, rgba(46,16,4,.42) 100%), linear-gradient(180deg, rgba(255,140,40,.16), transparent 34%, transparent 70%, rgba(70,24,6,.14)); }

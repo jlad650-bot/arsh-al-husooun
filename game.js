@@ -167,6 +167,7 @@
     glow: window.TextureFactory.createGlowSprite('rgba(255,250,210,1)', 'rgba(255,175,45,0.68)', 'rgba(255,110,10,0)'),
     smoke: window.TextureFactory.createGlowSprite('rgba(215,210,200,0.68)', 'rgba(140,136,130,0.38)', 'rgba(80,76,72,0)'),
     spark: window.TextureFactory.createGlowSprite('rgba(255,255,220,1)', 'rgba(255,195,55,0.85)', 'rgba(255,90,0,0)'),
+    particleDot: window.TextureFactory.createParticleDotTexture(),
   };
 
   var skyDome = window.WorldBuilder.createSkyDome(sunDir);
@@ -261,6 +262,7 @@
 
   /* ---- Bounded Recycled Particle Pool (max 280 sprites — silky smooth on Android) ---- */
   var MAX_PARTICLES = 280;
+  var particleScaleNow = 1.0; // v4.12.0: burst-count scale by graphics quality (set in applyGraphicsQuality)
   var particlePool = [];
   var particlePoolCursor = 0;
   for (var ppi = 0; ppi < MAX_PARTICLES; ppi++) {
@@ -344,10 +346,10 @@
   var GFX_KEY = 'arsh_gfx_quality_v1';
   var GFX_PRESETS = {
     // v4.9.0+v4.10.0 technique gates: pbrMaps, softShadowRadius, volumetric, sss, motionBlur+colorGrade, hdriSky boost, displacement (rock silhouettes), sandSim (animated desert ripples), volFog (height-fog density)
-    low:    { label: 'منخفض', dprMax: 1.0,  shadows: false, shadowSize: 512,  envShadows: false, shadowRange: 110, drawDist: 4600,  fogScale: 1.45, treeDensity: 0.45, grassDensity: 0.25,  flowerDensity: 0.0,  reedDensity: 0.25, cloudDensity: 0.25, mistDensity: 0.0,  motes: 6,  windStrength: 0.45, bumpScale: 0.22, specBoost: 0.85, pbrMaps: false, shadowRadius: 0, volumetric: 0.0, sssStrength: 0.0, motionBlur: false, colorGrade: '', hdriBoost: 0.0, displacement: 0.0, sandSim: 0.0, volFog: 0.0 },
-    medium: { label: 'متوسط', dprMax: 1.25, shadows: false, shadowSize: 512,  envShadows: false, shadowRange: 125, drawDist: 7200,  fogScale: 1.15, treeDensity: 0.72, grassDensity: 0.55, flowerDensity: 0.30, reedDensity: 0.55, cloudDensity: 0.55, mistDensity: 0.45, motes: 16, windStrength: 0.8,  bumpScale: 0.32, specBoost: 1.10, pbrMaps: false, shadowRadius: 0, volumetric: 0.0, sssStrength: 0.0, motionBlur: false, colorGrade: '', hdriBoost: 0.0, displacement: 0.0, sandSim: 0.35, volFog: 0.35 },
-    high:   { label: 'عالي',  dprMax: 1.75, shadows: true,  shadowSize: 1024, envShadows: true,  shadowRange: 150, drawDist: 10500, fogScale: 1.0,  treeDensity: 1.0,  grassDensity: 0.85, flowerDensity: 0.70, reedDensity: 0.85, cloudDensity: 0.80, mistDensity: 0.80, motes: 36, windStrength: 1.0,  bumpScale: 0.50, specBoost: 1.35, pbrMaps: true, shadowRadius: 4, volumetric: 0.55, sssStrength: 0.7, motionBlur: true, colorGrade: 'saturate(1.06) contrast(1.03)', hdriBoost: 0.6, displacement: 0.55, sandSim: 0.75, volFog: 0.7 },
-    ultra:  { label: 'فائق',  dprMax: 2.0,  shadows: true,  shadowSize: 2048, envShadows: true,  shadowRange: 220, drawDist: 14500, fogScale: 0.78, treeDensity: 1.0,  grassDensity: 1.0,  flowerDensity: 1.0,  reedDensity: 1.0,  cloudDensity: 1.0,  mistDensity: 1.0,  motes: 64, windStrength: 1.25, bumpScale: 0.66, specBoost: 1.65, pbrMaps: true, shadowRadius: 7, volumetric: 1.0, sssStrength: 1.0, motionBlur: true, colorGrade: 'saturate(1.10) contrast(1.05)', hdriBoost: 1.0, displacement: 1.0, sandSim: 1.0, volFog: 1.0 },
+    low:    { label: 'منخفض', dprMax: 1.0,  shadows: false, shadowSize: 512,  envShadows: false, shadowRange: 110, drawDist: 4600,  fogScale: 1.45, treeDensity: 0.45, grassDensity: 0.25,  flowerDensity: 0.0,  reedDensity: 0.25, cloudDensity: 0.25, mistDensity: 0.0,  motes: 6,  windStrength: 0.45, bumpScale: 0.22, specBoost: 0.85, pbrMaps: false, shadowRadius: 0, volumetric: 0.0, sssStrength: 0.0, motionBlur: false, colorGrade: '', hdriBoost: 0.0, displacement: 0.0, sandSim: 0.0, volFog: 0.0, procDetail: 0.0, particleScale: 0.6 },
+    medium: { label: 'متوسط', dprMax: 1.25, shadows: false, shadowSize: 512,  envShadows: false, shadowRange: 125, drawDist: 7200,  fogScale: 1.15, treeDensity: 0.72, grassDensity: 0.55, flowerDensity: 0.30, reedDensity: 0.55, cloudDensity: 0.55, mistDensity: 0.45, motes: 16, windStrength: 0.8,  bumpScale: 0.32, specBoost: 1.10, pbrMaps: false, shadowRadius: 0, volumetric: 0.0, sssStrength: 0.0, motionBlur: false, colorGrade: '', hdriBoost: 0.0, displacement: 0.0, sandSim: 0.35, volFog: 0.35, procDetail: 0.35, particleScale: 0.8 },
+    high:   { label: 'عالي',  dprMax: 1.75, shadows: true,  shadowSize: 1024, envShadows: true,  shadowRange: 150, drawDist: 10500, fogScale: 1.0,  treeDensity: 1.0,  grassDensity: 0.85, flowerDensity: 0.70, reedDensity: 0.85, cloudDensity: 0.80, mistDensity: 0.80, motes: 36, windStrength: 1.0,  bumpScale: 0.50, specBoost: 1.35, pbrMaps: true, shadowRadius: 4, volumetric: 0.55, sssStrength: 0.7, motionBlur: true, colorGrade: 'saturate(1.08) contrast(1.04) brightness(1.01)', hdriBoost: 0.6, displacement: 0.55, sandSim: 0.75, volFog: 0.7, procDetail: 0.75, particleScale: 1.0 },
+    ultra:  { label: 'فائق',  dprMax: 2.0,  shadows: true,  shadowSize: 2048, envShadows: true,  shadowRange: 220, drawDist: 14500, fogScale: 0.78, treeDensity: 1.0,  grassDensity: 1.0,  flowerDensity: 1.0,  reedDensity: 1.0,  cloudDensity: 1.0,  mistDensity: 1.0,  motes: 64, windStrength: 1.25, bumpScale: 0.66, specBoost: 1.65, pbrMaps: true, shadowRadius: 7, volumetric: 1.0, sssStrength: 1.0, motionBlur: true, colorGrade: 'saturate(1.12) contrast(1.06) brightness(1.03)', hdriBoost: 1.0, displacement: 1.0, sandSim: 1.0, volFog: 1.0, procDetail: 1.0, particleScale: 1.35 },
   };
   var gfxQuality = 'high';
   var volFogScale = 0; // v4.10.0 volumetric height-fog strength by quality (set in applyGraphicsQuality)
@@ -405,15 +407,25 @@
     }
     // v4.9.0 color grade: subtle CSS grade on the WebGL canvas (High/Ultra); cleared on Low/Medium
     if (renderer && renderer.domElement) renderer.domElement.style.filter = cfg.colorGrade || '';
+    var postOverlayEl = document.getElementById('post-grade-overlay');
+    if (postOverlayEl) postOverlayEl.classList.toggle('on', q === 'high' || q === 'ultra');
     // v4.10.0: displacement scale (rock/mountain silhouettes, High/Ultra), animated sand ripples (desert), height-volumetric fog boost
     if (window.WorldBuilder && window.WorldBuilder.setDisplacementScale) window.WorldBuilder.setDisplacementScale(cfg.displacement || 0);
     if (terrainMesh && terrainMesh.material && terrainMesh.material.userData && terrainMesh.material.userData.shaderRef) {
       var tsh = terrainMesh.material.userData.shaderRef;
       if (tsh.uniforms.uSandSim) tsh.uniforms.uSandSim.value = cfg.sandSim || 0;
       if (tsh.uniforms.uVolFog) tsh.uniforms.uVolFog.value = cfg.volFog || 0;
+      if (tsh.uniforms.uProcDetail) tsh.uniforms.uProcDetail.value = cfg.procDetail || 0;
     }
     if (scene.fog && scene.fog.isFogExp2) scene.fog.userData = scene.fog.userData || {};
     volFogScale = cfg.volFog || 0;
+    // v4.12.0: terrain PBR normal gating (same quality gate as castle PBR maps)
+    if (terrainMesh && terrainMesh.material && terrainMesh.material.normalScale) {
+      terrainMesh.material.normalScale.setScalar(pbrOn ? 0.45 : 0.0);
+      terrainMesh.material.needsUpdate = true;
+    }
+    // v4.12.0: particle burst density by quality (spawnBurst/spawnDustPuff scale counts)
+    particleScaleNow = (typeof cfg.particleScale === 'number') ? cfg.particleScale : 1.0;
 
     camera.far = cfg.drawDist;
     camera.updateProjectionMatrix();
@@ -452,6 +464,10 @@
     { t: 0.88, zenith: '#101d4f', mid: '#253c7c', hor: '#425898', sun: '#a8ccff', fog: '#2a3d72', cloud: '#748ec4', hemiSky: '#688ed8', hemiGnd: '#222b44', sunInt: 0.30, hemiInt: 0.30, rimInt: 0.14, night: 0.78, exp: 1.0 },
     { t: 1.00, zenith: '#0b1640', mid: '#1c3470', hor: '#2f5298', sun: '#9cc4ff', fog: '#1a2f5c', cloud: '#6b86be', hemiSky: '#5d84d4', hemiGnd: '#1d2740', sunInt: 0.26, hemiInt: 0.28, rimInt: 0.14, night: 0.90, exp: 1.0 },
   ];
+  var goldenHourOn = false; // v4.12.0 Golden Hour toggle (mirrored to state.goldenHour)
+  var chaseCamOn = false; // v4.12.0 Chase Camera toggle (mirrored to state.chaseCam)
+  var ghPrevDayTime = null;
+  var GOLDEN_SUNSET_T = 0.76; // DAY_KEYS golden sunset key
   var curCloudHex = '#f7fbff';
   var curNightAmt = 0.0;
 
@@ -462,7 +478,11 @@
   }
 
   function applyDayNight(dt) {
-    if (!dayPaused && dt > 0) dayTime = (dayTime + dt / DAY_CYCLE_SECONDS) % 1.0;
+    // v4.12.0 Golden Hour: smoothly drift to the sunset key (t=0.76) and hold there; normal cycle frozen while on
+    if (goldenHourOn && dt > 0) {
+      var ghDelta = ((GOLDEN_SUNSET_T - dayTime + 1.5) % 1.0) - 0.5;
+      dayTime = ((dayTime + ghDelta * Math.min(1, dt * 2.4)) % 1.0 + 1.0) % 1.0;
+    } else if (!dayPaused && dt > 0) dayTime = (dayTime + dt / DAY_CYCLE_SECONDS) % 1.0;
     var k0 = DAY_KEYS[0], k1 = DAY_KEYS[1];
     for (var i = 0; i < DAY_KEYS.length - 1; i++) {
       if (dayTime >= DAY_KEYS[i].t && dayTime <= DAY_KEYS[i + 1].t) {
@@ -531,6 +551,10 @@
       showToast('جودة الرسوميات: ' + GFX_PRESETS[gfxQuality].label);
     });
   }
+  var btnGoldenHour = document.getElementById('btn-golden-hour');
+  if (btnGoldenHour) btnGoldenHour.addEventListener('click', function () { setGoldenHour(!goldenHourOn, false); try { audio.select(); } catch (e) {} });
+  var btnChaseCam = document.getElementById('btn-chase-cam');
+  if (btnChaseCam) btnChaseCam.addEventListener('click', function () { setChaseCam(!chaseCamOn, false); try { audio.select(); } catch (e) {} });
   applyGraphicsQuality(gfxQuality, false);
 
   /* ---- Game State & Meta Systems ---- */
@@ -585,8 +609,15 @@
     caveExplore: null,
     caveSelIdx: -1,
     bpTab: 'gear',
+    // v4.12.0: Golden Hour lighting mode + Chase Camera follow mode
+    goldenHour: false,
+    chaseCam: false,
+    chaseArmyRef: null,
+    chaseYawInit: false,
   };
   var BP_STORAGE_KEY = 'arsh_backpack_v4110';
+  var GOLDEN_HOUR_KEY = 'arsh_golden_hour_v4120';
+  var CHASE_CAM_KEY = 'arsh_chase_cam_v4120';
   function saveBackpackState() {
     try {
       window.localStorage.setItem(BP_STORAGE_KEY, JSON.stringify({
@@ -646,6 +677,67 @@
     var t = Math.max(0, Math.min(1, (cam.goalDist - 58) / 1900));
     cam.goalPitch = 0.68 + t * 0.46;
   }
+
+  /* ---- v4.12.0: Golden Hour + Chase Camera toggles (persisted; buttons in equipment modal) ---- */
+  function syncTechButtons() {
+    var gb = document.getElementById('btn-golden-hour');
+    if (gb) { gb.classList.toggle('active', !!goldenHourOn); gb.setAttribute('aria-pressed', goldenHourOn ? 'true' : 'false'); }
+    var cb = document.getElementById('btn-chase-cam');
+    if (cb) { cb.classList.toggle('active', !!chaseCamOn); cb.setAttribute('aria-pressed', chaseCamOn ? 'true' : 'false'); }
+    var pgo = document.getElementById('post-grade-overlay');
+    if (pgo) pgo.classList.toggle('golden', !!goldenHourOn);
+    if (typeof state !== 'undefined' && state) { state.goldenHour = !!goldenHourOn; state.chaseCam = !!chaseCamOn; }
+  }
+  function loadTechState() {
+    try { if (window.localStorage.getItem(GOLDEN_HOUR_KEY) === '1') goldenHourOn = true; } catch (e) {}
+    try { if (window.localStorage.getItem(CHASE_CAM_KEY) === '1') chaseCamOn = true; } catch (e) {}
+    if (goldenHourOn && ghPrevDayTime === null) ghPrevDayTime = dayTime;
+    syncTechButtons();
+  }
+  function setGoldenHour(on, silent) {
+    on = !!on;
+    if (on && !goldenHourOn) ghPrevDayTime = dayTime;
+    if (!on && goldenHourOn && ghPrevDayTime !== null) { dayTime = ghPrevDayTime; ghPrevDayTime = null; }
+    goldenHourOn = on;
+    try { window.localStorage.setItem(GOLDEN_HOUR_KEY, on ? '1' : '0'); } catch (e) {}
+    syncTechButtons();
+    applyDayNight(0);
+    if (!silent) showToast(on ? '🌅 الساعة الذهبية مفعّلة — إضاءة غروب دافئة' : 'توقفت الساعة الذهبية');
+    return goldenHourOn;
+  }
+  function pickChaseArmy() {
+    if (typeof state === 'undefined' || !state || !state.armies) return null;
+    var ref = state.chaseArmyRef;
+    if (ref && state.armies.indexOf(ref) >= 0 && ref.visual && ref.visual.group) return ref;
+    for (var pass = 0; pass < 2; pass++) {
+      for (var i = state.armies.length - 1; i >= 0; i--) {
+        var a = state.armies[i];
+        if (a.owner !== CG.OWNER_PLAYER || !a.visual || !a.visual.group) continue;
+        if (pass === 0 && a.isScout) continue;
+        state.chaseArmyRef = a;
+        return a;
+      }
+    }
+    state.chaseArmyRef = null;
+    return null;
+  }
+  function setChaseCam(on, silent) {
+    on = !!on;
+    chaseCamOn = on;
+    if (typeof state !== 'undefined' && state && !on) state.chaseArmyRef = null;
+    try { window.localStorage.setItem(CHASE_CAM_KEY, on ? '1' : '0'); } catch (e) {}
+    syncTechButtons();
+    if (on) {
+      var ca = pickChaseArmy();
+      if (ca && ca.visual && ca.visual.group) {
+        var gp = ca.visual.group.position;
+        spawnBurst(gp.x, gp.y + 0.6, gp.z, '#7cc6ff', 14, 1.3);
+      }
+    }
+    if (!silent) showToast(on ? '🎥 كاميرا المطاردة مفعّلة — حرّك إصبعك لإيقافها' : 'توقفت كاميرا المطاردة');
+    return chaseCamOn;
+  }
+  function userTookCamera() { if (chaseCamOn) setChaseCam(false, false); }
 
   function projectToScreen(wx, wy, wz) {
     var v = new THREE.Vector3(wx, wy, wz).project(camera);
@@ -874,6 +966,19 @@
       cam.goalPitch = 1.04;
     } else if (state.autoRotate) {
       cam.goalYaw += dt * 0.25;
+    }
+    // v4.12.0 Chase Camera: follow latest player army from behind (default strategic camera untouched when off)
+    if (chaseCamOn && state.mode === 'playing') {
+      var chaseArmy = pickChaseArmy();
+      if (chaseArmy && chaseArmy.visual && chaseArmy.visual.group) {
+        var chasePos = chaseArmy.visual.group.position;
+        cam.goalTx = chasePos.x;
+        cam.goalTz = chasePos.z;
+        cam.goalDist = 120;
+        var behindYaw = chaseArmy.visual.group.rotation.y + Math.PI;
+        var yawDelta = ((behindYaw - cam.goalYaw + Math.PI * 3) % (Math.PI * 2)) - Math.PI;
+        cam.goalYaw += yawDelta * Math.min(1, dt * 2.0);
+      }
     }
     clampCamTarget();
 
@@ -1178,6 +1283,7 @@
     state.upgrades = { def: 0, gen: 0, atk: 0 };
     state.meta = KS.createMetaState();
     loadBackpackState();
+    loadTechState();
     state.simCursor = 0;
     state.aiCooldowns = [0, 0, 1.8, 2.2, 2.6, 3.0, 3.4];
     state.aiUpgradeCooldowns = [0, 0, 12, 14, 16, 18, 20];
@@ -1250,7 +1356,7 @@
   }
 
   function spawnDustPuff(wx, wy, wz, count, scale) {
-    var n = count || 1;
+    var n = Math.max(1, Math.round((count || 1) * (particleScaleNow || 1)));
     for (var i = 0; i < n; i++) {
       var p = allocParticle();
       var s = (scale || 1.25) * (0.78 + Math.random() * 0.55);
@@ -1272,6 +1378,8 @@
       p.startScale = s * 0.72;
       p.endScale = s * 2.15;
       p.baseOpacity = 0.58;
+      p.spin = (Math.random() - 0.5) * 2.6;
+      p.sprite.material.rotation = Math.random() * Math.PI * 2;
       p.sprite.material.opacity = p.baseOpacity;
     }
   }
@@ -1282,7 +1390,7 @@
     p.active = true;
     p.kind = 'flash';
     p.sprite.visible = true;
-    p.sprite.material.map = texPack.sparkStar;
+    p.sprite.material.map = texPack.particleDot || texPack.sparkStar;
     p.sprite.material.color.set(colorHex || '#fff4b8');
     p.sprite.material.blending = THREE.AdditiveBlending;
     p.sprite.position.set(wx, wy + 1.9, wz);
@@ -1293,11 +1401,13 @@
     p.startScale = s * 0.65;
     p.endScale = s * 1.9;
     p.baseOpacity = 0.95;
+    p.spin = (Math.random() - 0.5) * 3.2;
+    p.sprite.material.rotation = Math.random() * Math.PI * 2;
     p.sprite.material.opacity = p.baseOpacity;
   }
 
   function spawnBurst(wx, wy, wz, colorHex, count, scale) {
-    var n = count || 12;
+    var n = Math.max(1, Math.round((count || 12) * (particleScaleNow || 1)));
     for (var i = 0; i < n; i++) {
       var isSmoke = i % 3 === 0;
       var isStar = !isSmoke && i % 2 === 0;
@@ -1306,7 +1416,7 @@
       p.active = true;
       p.kind = isSmoke ? 'smoke' : 'spark';
       p.sprite.visible = true;
-      p.sprite.material.map = isSmoke ? texPack.dust : (isStar ? texPack.sparkStar : texPack.spark);
+      p.sprite.material.map = isSmoke ? texPack.dust : (isStar ? texPack.sparkStar : (texPack.particleDot || texPack.spark));
       p.sprite.material.color.set(isSmoke ? '#e5d9c3' : (colorHex || '#ffd659'));
       p.sprite.material.blending = isSmoke ? THREE.NormalBlending : THREE.AdditiveBlending;
       p.sprite.position.set(wx + (Math.random() - 0.5) * 0.7, wy + 1.4 + Math.random() * 0.6, wz + (Math.random() - 0.5) * 0.7);
@@ -1323,6 +1433,8 @@
       p.startScale = isSmoke ? s * 0.7 : s;
       p.endScale = isSmoke ? s * 2.15 : s * 0.25;
       p.baseOpacity = isSmoke ? 0.55 : 1.0;
+      p.spin = (Math.random() - 0.5) * 4.0;
+      p.sprite.material.rotation = Math.random() * Math.PI * 2;
       p.sprite.material.opacity = p.baseOpacity;
     }
   }
@@ -2685,6 +2797,7 @@
       var p1 = activePointers[pKeys[0]], p2 = activePointers[pKeys[1]];
       var pd = Math.hypot(p2.x - p1.x, p2.y - p1.y);
       if (lastPinchDist > 8 && pd > 8) {
+        userTookCamera();
         var pinchRatio = Math.max(0.76, Math.min(1.32, lastPinchDist / pd));
         cam.goalDist *= pinchRatio;
         clampCamTarget();
@@ -2694,6 +2807,7 @@
     }
     if (draggingCam) {
       var dx = e.clientX - lastPX, dy = e.clientY - lastPY;
+      userTookCamera();
       var panSpeed = cam.dist * 0.0022;
       var sinY = Math.sin(cam.yaw), cosY = Math.cos(cam.yaw);
       cam.goalTx -= (dx * cosY + dy * sinY) * panSpeed;
@@ -2746,6 +2860,7 @@
   canvas.addEventListener('wheel', function (e) {
     if (state.mode !== 'playing') return;
     e.preventDefault();
+    userTookCamera();
     cam.goalDist *= e.deltaY > 0 ? 1.14 : 0.88;
     clampCamTarget();
   }, { passive: false });
@@ -2760,6 +2875,7 @@
     var v = Math.max(0, Math.min(1, (clientY - rect.top) / rect.height));
     cam.goalTx = (u - 0.5) * continent.worldW;
     cam.goalTz = (v - 0.5) * continent.worldD;
+    userTookCamera();
     clampCamTarget();
   }
   if (topMinimapCard) {
@@ -3824,6 +3940,7 @@
       if (terrSh.uniforms.uTerrTime) terrSh.uniforms.uTerrTime.value = clockT;
       if (terrSh.uniforms.uSandSim) terrSh.uniforms.uSandSim.value = (GFX_PRESETS[gfxQuality] || {}).sandSim || 0;
       if (terrSh.uniforms.uVolFog) terrSh.uniforms.uVolFog.value = volFogScale || 0;
+      if (terrSh.uniforms.uProcDetail) terrSh.uniforms.uProcDetail.value = (GFX_PRESETS[gfxQuality] || {}).procDetail || 0;
     }
     applyDayNight(rawDt);
     natureObj.update(clockT, sunDir);
@@ -3896,6 +4013,7 @@
       var fade = p.kind === 'dust' || p.kind === 'smoke' ? (Math.sin(Math.min(1, t * 4) * Math.PI * 0.5) * (1 - t)) : (1 - t * t);
       p.sprite.material.opacity = Math.max(0, p.baseOpacity * fade);
       p.sprite.scale.setScalar(p.startScale + (p.endScale - p.startScale) * t);
+      if (p.spin) p.sprite.material.rotation += p.spin * rawDt;
     }
 
     // Update pooled glowing shockwave rings
@@ -4724,6 +4842,49 @@
       return { dayTime: Number(dayTime.toFixed(3)), nightAmt: Number(curNightAmt.toFixed(3)), fogColor: '#' + scene.fog.color.getHexString(), sunIntensity: Number(sunLight.intensity.toFixed(2)) };
     },
     getTimeOfDay: function () { return Number(dayTime.toFixed(3)); },
+    getTechState: function () {
+      var cfgT = GFX_PRESETS[gfxQuality] || {};
+      var actP = 0;
+      for (var pi2 = 0; pi2 < particlePool.length; pi2++) if (particlePool[pi2].active) actP++;
+      var caT = pickChaseArmy();
+      var shT = (terrainMesh && terrainMesh.material && terrainMesh.material.userData) ? terrainMesh.material.userData.shaderRef : null;
+      var pgoT = document.getElementById('post-grade-overlay');
+      return {
+        quality: gfxQuality, procDetail: cfgT.procDetail || 0,
+        procUniform: (shT && shT.uniforms.uProcDetail) ? shT.uniforms.uProcDetail.value : null,
+        particleScale: cfgT.particleScale || 0, particlesActive: actP,
+        goldenHour: !!goldenHourOn, dayTime: Number(dayTime.toFixed(3)),
+        chaseCam: !!chaseCamOn, chaseHasArmy: !!caT, chaseArmyOwner: caT ? caT.owner : null, chaseArmyTo: caT ? caT.toId : null,
+        exposure: Number(renderer.toneMappingExposure.toFixed(3)),
+        canvasFilter: renderer.domElement.style.filter || '',
+        postOverlay: pgoT ? pgoT.classList.contains('on') : false,
+        terrainNormalScale: (terrainMesh && terrainMesh.material && terrainMesh.material.normalScale) ? terrainMesh.material.normalScale.x : null,
+        countsByOwner: state.countsByOwner ? state.countsByOwner.slice() : null,
+        armies: state.armies.length, bridges: (continent.bridges || []).length,
+        nature: natureObj && natureObj.getCounts ? natureObj.getCounts() : null,
+        camDist: Math.round(cam.dist)
+      };
+    },
+    setGoldenHour: function (on) { setGoldenHour(!!on, true); if (on) dayTime = GOLDEN_SUNSET_T; applyDayNight(0); renderer.render(scene, camera); return this.getTechState(); },
+    setChaseCam: function (on) { setChaseCam(!!on, true); updateCamera(0.016); renderer.render(scene, camera); return this.getTechState(); },
+    focusTerrain: function () {
+      var capId = continent.capitalIndices[CG.OWNER_PLAYER] || 0;
+      cam.goalTx = continent.x[capId]; cam.goalTz = continent.z[capId]; cam.goalDist = 64; cam.goalYaw = 0.7;
+      clampCamTarget();
+      cam.tx = cam.goalTx; cam.tz = cam.goalTz; cam.dist = cam.goalDist; cam.yaw = cam.goalYaw; cam.pitch = cam.goalPitch;
+      updateCamera(0.016);
+      renderer.render(scene, camera);
+      return { x: continent.x[capId], z: continent.z[capId] };
+    },
+    spawnTestBurst: function () {
+      var cyB = Math.max(2, continent.getHeight(cam.tx, cam.tz));
+      spawnImpactFlash(cam.tx, cyB + 1, cam.tz, '#fff0ad', 3.6);
+      spawnBurst(cam.tx, cyB + 1, cam.tz, '#ffaa22', 22, 1.35);
+      spawnBurst(cam.tx, cyB + 1, cam.tz, '#7cc6ff', 16, 1.4);
+      spawnDustPuff(cam.tx, cyB + 0.3, cam.tz, 8, 1.6);
+      renderer.render(scene, camera);
+      return this.getTechState();
+    },
     focusWaterfall: function (siteId) {
       var s = waterfallsObj.sites.find(function (w) { return w.id === siteId; }) || waterfallsObj.sites[0];
       if (!s) return null;

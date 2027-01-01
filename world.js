@@ -236,6 +236,15 @@
       bumpScale: 0.35,
       gradientMap: getToonRamp(3),
     });
+    // v4.12.0 Procedural Terrain detail layer: PBR maps derived from the terrain heightfield (High/Ultra gated in game.js)
+    var terrPbr = (detailBumpTex && detailBumpTex.userData) || {};
+    if (terrPbr.pbrNormalMap) {
+      mat.normalMap = terrPbr.pbrNormalMap;
+      mat.normalScale = new THREE.Vector2(0.45, 0.45);
+      mat.roughnessMap = terrPbr.pbrRoughnessMap || null;
+      mat.roughness = 1.0;
+      mat.metalness = 0.0;
+    }
 
     // Procedural anti-repetition world-space soil/grass variation + rocky cliff slope shader!
     mat.onBeforeCompile = function (shader) {
@@ -243,6 +252,7 @@
       shader.uniforms.uTerrTime = { value: 0 };
       shader.uniforms.uSandSim = { value: 0 };
       shader.uniforms.uVolFog = { value: 0 };
+      shader.uniforms.uProcDetail = { value: 0 };
       shader.vertexShader = shader.vertexShader
         .replace('#include <common>', '#include <common>\nvarying vec3 vTerrWPos;\nvarying vec3 vTerrWNrm;')
         .replace(
@@ -250,7 +260,7 @@
           '#include <begin_vertex>\nvTerrWPos = (modelMatrix * vec4(transformed, 1.0)).xyz;\nvTerrWNrm = normalize(mat3(modelMatrix) * objectNormal);'
         );
       shader.fragmentShader = shader.fragmentShader
-        .replace('#include <common>', '#include <common>\nvarying vec3 vTerrWPos;\nvarying vec3 vTerrWNrm;\nuniform float uTerrTime;\nuniform float uSandSim;\nuniform float uVolFog;')
+        .replace('#include <common>', '#include <common>\nvarying vec3 vTerrWPos;\nvarying vec3 vTerrWNrm;\nuniform float uTerrTime;\nuniform float uSandSim;\nuniform float uVolFog;\nuniform float uProcDetail;')
         .replace(
           '#include <map_fragment>',
           [
@@ -258,6 +268,34 @@
             'float tCamD = length(cameraPosition - vTerrWPos);',
             'float tFine = 1.0 - smoothstep(180.0, 720.0, tCamD);',
             'float tMed  = 1.0 - smoothstep(500.0, 1800.0, tCamD);',
+            ' // v4.12.0 PROCEDURAL TERRAIN detail layer (hash value-noise octaves, world-space, no textures)',
+            'vec2 pc1 = vTerrWPos.xz * 0.011;',
+            'vec2 pc1c = floor(pc1); vec2 pc1f = fract(pc1); vec2 pc1u = pc1f * pc1f * (3.0 - 2.0 * pc1f);',
+            'float ph00 = fract(sin(dot(pc1c, vec2(127.1, 311.7))) * 43758.5453);',
+            'float ph10 = fract(sin(dot(pc1c + vec2(1.0, 0.0), vec2(127.1, 311.7))) * 43758.5453);',
+            'float ph01 = fract(sin(dot(pc1c + vec2(0.0, 1.0), vec2(127.1, 311.7))) * 43758.5453);',
+            'float ph11 = fract(sin(dot(pc1c + vec2(1.0, 1.0), vec2(127.1, 311.7))) * 43758.5453);',
+            'float pOct1 = mix(mix(ph00, ph10, pc1u.x), mix(ph01, ph11, pc1u.x), pc1u.y);',
+            'vec2 pc2 = vTerrWPos.xz * 0.047;',
+            'vec2 pc2c = floor(pc2); vec2 pc2f = fract(pc2); vec2 pc2u = pc2f * pc2f * (3.0 - 2.0 * pc2f);',
+            'float pg00 = fract(sin(dot(pc2c, vec2(269.5, 183.3))) * 43758.5453);',
+            'float pg10 = fract(sin(dot(pc2c + vec2(1.0, 0.0), vec2(269.5, 183.3))) * 43758.5453);',
+            'float pg01 = fract(sin(dot(pc2c + vec2(0.0, 1.0), vec2(269.5, 183.3))) * 43758.5453);',
+            'float pg11 = fract(sin(dot(pc2c + vec2(1.0, 1.0), vec2(269.5, 183.3))) * 43758.5453);',
+            'float pOct2 = mix(mix(pg00, pg10, pc2u.x), mix(pg01, pg11, pc2u.x), pc2u.y);',
+            'vec2 pc3 = vTerrWPos.xz * 0.21;',
+            'vec2 pc3c = floor(pc3); vec2 pc3f = fract(pc3); vec2 pc3u = pc3f * pc3f * (3.0 - 2.0 * pc3f);',
+            'float pk00 = fract(sin(dot(pc3c, vec2(113.5, 271.9))) * 43758.5453);',
+            'float pk10 = fract(sin(dot(pc3c + vec2(1.0, 0.0), vec2(113.5, 271.9))) * 43758.5453);',
+            'float pk01 = fract(sin(dot(pc3c + vec2(0.0, 1.0), vec2(113.5, 271.9))) * 43758.5453);',
+            'float pk11 = fract(sin(dot(pc3c + vec2(1.0, 1.0), vec2(113.5, 271.9))) * 43758.5453);',
+            'float pOct3 = mix(mix(pk00, pk10, pc3u.x), mix(pk01, pk11, pc3u.x), pc3u.y);',
+            'float pDetail = ((pOct1 - 0.5) * 0.55 + (pOct2 - 0.5) * 0.32 + (pOct3 - 0.5) * 0.13);',
+            'diffuseColor.rgb *= (1.0 + pDetail * uProcDetail * (0.35 * tMed + 0.65 * tFine));',
+            'float pPatch = smoothstep(0.58, 0.82, pOct1) * uProcDetail * tMed;',
+            'diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * vec3(1.10, 1.02, 0.80), pPatch * 0.5);',
+            'float pGrain = step(0.965, pOct3) * uProcDetail * tFine;',
+            'diffuseColor.rgb += vec3(0.10, 0.09, 0.06) * pGrain;',
             'float n1 = sin(vTerrWPos.x * 0.043 + vTerrWPos.z * 0.031) * cos(vTerrWPos.x * 0.027 - vTerrWPos.z * 0.052);',
             'float n2 = sin(vTerrWPos.x * 0.14 - vTerrWPos.z * 0.11 + n1 * 1.8) * cos(vTerrWPos.z * 0.17 + vTerrWPos.x * 0.09);',
             'float n3 = sin(vTerrWPos.x * 0.39 + vTerrWPos.z * 0.33);',
@@ -640,6 +678,8 @@
       normalMap: (rockTexPack && rockTexPack.normalMap) || null,
       normalScale: new THREE.Vector2(0.6, 0.6),
       roughnessMap: (rockTexPack && rockTexPack.roughnessMap) || null,
+      roughness: 0.95,
+      metalness: 0.0,
       // v4.10.0 displacement map: sculpted cliff silhouettes bulge along strata/fractures on High/Ultra (scale gated by quality)
       displacementMap: (rockTexPack && rockTexPack.displacementMap) || null,
       displacementScale: 0,
@@ -649,6 +689,8 @@
     if (global.WorldBuilder) global.WorldBuilder.registerDisplacementMat(rockMat, 0.55);
     var mossRockMat = new THREE.MeshToonMaterial({
       color: '#4fc96a',
+      roughness: 0.95,
+      metalness: 0.0,
       gradientMap: getToonRamp(3),
     });
 
@@ -2270,6 +2312,8 @@
         normalMap: texPack.stone.normalMap || null,
         normalScale: new THREE.Vector2(0.55, 0.55),
         roughnessMap: texPack.stone.roughnessMap || null,
+        roughness: 0.92,
+        metalness: 0.0,
         color: '#f2f5ff',
         gradientMap: getToonRamp(3),
       }),
@@ -2280,6 +2324,8 @@
         normalMap: texPack.sandstone.normalMap || null,
         normalScale: new THREE.Vector2(0.55, 0.55),
         roughnessMap: texPack.sandstone.roughnessMap || null,
+        roughness: 0.95,
+        metalness: 0.0,
         color: '#ffe4b3',
         gradientMap: getToonRamp(3),
       }),
@@ -2290,35 +2336,49 @@
         normalMap: texPack.slate.normalMap || null,
         normalScale: new THREE.Vector2(0.55, 0.55),
         roughnessMap: texPack.slate.roughnessMap || null,
+        roughness: 0.85,
+        metalness: 0.05,
         color: '#cad6f0',
         gradientMap: getToonRamp(3),
       }),
       obsidian: new THREE.MeshToonMaterial({
         color: '#3f4a6b',
+        roughness: 0.6,
+        metalness: 0.25,
         gradientMap: getToonRamp(3),
       }),
       emeraldStone: new THREE.MeshToonMaterial({
         color: '#b5e8cf',
+        roughness: 0.45,
+        metalness: 0.1,
         gradientMap: getToonRamp(3),
       }),
       darkBase: new THREE.MeshToonMaterial({
         color: '#4f5d78',
+        roughness: 0.8,
+        metalness: 0.1,
         gradientMap: getToonRamp(3),
       }),
       gold: new THREE.MeshToonMaterial({
         color: '#ffd845',
         emissive: '#a8690a',
         emissiveIntensity: 0.32,
+        roughness: 0.32,
+        metalness: 0.85,
         gradientMap: getToonRamp(4),
       }),
       wood: new THREE.MeshToonMaterial({
         color: '#9e622c',
+        roughness: 0.9,
+        metalness: 0.0,
         gradientMap: getToonRamp(3),
       }),
       windowGlow: new THREE.MeshToonMaterial({
         color: '#fff0ad',
         emissive: '#ffaa22',
         emissiveIntensity: 1.2,
+        roughness: 0.4,
+        metalness: 0.0,
         gradientMap: getToonRamp(3),
       }),
       contactShadowTex: texPack.contactShadow || global.TextureFactory.createContactShadowTexture(),
@@ -2334,7 +2394,7 @@
       var bannerTex = global.TextureFactory.createBannerTexture(f.color, f.accent, f.symbol);
       var isPlayer = Number(fk) === 1;
       mats.factions[fk] = {
-        primary: new THREE.MeshToonMaterial({ color: f.color, gradientMap: getToonRamp(4) }),
+        primary: new THREE.MeshToonMaterial({ color: f.color, roughness: 0.7, metalness: 0.05, gradientMap: getToonRamp(4) }),
         roof: new THREE.MeshToonMaterial({
           map: roofTex.map,
           bumpMap: roofTex.bumpMap,
@@ -2342,10 +2402,14 @@
           normalMap: roofTex.normalMap || null,
           normalScale: new THREE.Vector2(0.5, 0.5),
           roughnessMap: roofTex.roughnessMap || null,
+          roughness: 0.82,
+          metalness: 0.03,
           gradientMap: getToonRamp(4),
         }),
         banner: new THREE.MeshToonMaterial({
           map: bannerTex,
+          roughness: 0.9,
+          metalness: 0.0,
           side: THREE.DoubleSide,
           gradientMap: getToonRamp(3),
         }),
@@ -2364,7 +2428,7 @@
       royal: { stone: mats.stone, roof: mats.factions[1].roof },
       desert: {
         stone: mats.sandstone,
-        roof: (function () { var rt = global.TextureFactory.createRoofTextures('#f2a51a', '#7c4e08'); return new THREE.MeshToonMaterial({ map: rt.map, bumpMap: rt.bumpMap, bumpScale: 0.5, normalMap: rt.normalMap || null, normalScale: new THREE.Vector2(0.5, 0.5), roughnessMap: rt.roughnessMap || null, gradientMap: getToonRamp(4) }); })(),
+        roof: (function () { var rt = global.TextureFactory.createRoofTextures('#f2a51a', '#7c4e08'); return new THREE.MeshToonMaterial({ map: rt.map, bumpMap: rt.bumpMap, bumpScale: 0.5, normalMap: rt.normalMap || null, normalScale: new THREE.Vector2(0.5, 0.5), roughnessMap: rt.roughnessMap || null, roughness: 0.82, metalness: 0.03, gradientMap: getToonRamp(4) }); })(),
       },
       obsidian: {
         stone: mats.obsidian,

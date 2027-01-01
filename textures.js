@@ -294,7 +294,30 @@
       ctx.fillStyle = 'rgb(' + v + ',' + v + ',' + v + ')';
       ctx.fillRect(x, y, r, r);
     }
-    return makeTexture(c, 58, 44, false);
+    var bumpTex = makeTexture(c, 58, 44, false);
+    // v4.12.0 PBR: derive tangent-space Normal + Roughness + AO maps from this heightfield
+    var pbr = derivePbrMaps(c, 1.9, 0.9, 58, 44);
+    bumpTex.userData = bumpTex.userData || {};
+    bumpTex.userData.pbrNormalMap = pbr.normalMap;
+    bumpTex.userData.pbrRoughnessMap = pbr.roughnessMap;
+    bumpTex.userData.pbrAoMap = pbr.aoMap;
+    return bumpTex;
+  }
+
+  /* ---- v4.12.0: soft round particle sprite (better than sparkStar for dust/sparks bursts) ---- */
+  function createParticleDotTexture() {
+    var size = 64;
+    var c = makeCanvas(size, size);
+    var ctx = c.getContext('2d');
+    var g = ctx.createRadialGradient(size / 2, size / 2, 1, size / 2, size / 2, size / 2);
+    g.addColorStop(0, 'rgba(255,255,255,1)');
+    g.addColorStop(0.45, 'rgba(255,255,255,0.85)');
+    g.addColorStop(1, 'rgba(255,255,255,0)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, size, size);
+    var tex = new THREE.CanvasTexture(c);
+    tex.needsUpdate = true;
+    return tex;
   }
 
   /* ---- High-Detail Stratified Alpine Rock & Cliff Albedo + Bump ---- */
@@ -940,6 +963,7 @@
     createContactShadowTexture: createContactShadowTexture,
     createDustTexture: createDustTexture,
     createSparkStarTexture: createSparkStarTexture,
+    createParticleDotTexture: createParticleDotTexture,
     createShockwaveRingTexture: createShockwaveRingTexture,
     createCastleHaloTexture: createCastleHaloTexture,
     createGlowSprite: createGlowSprite,
